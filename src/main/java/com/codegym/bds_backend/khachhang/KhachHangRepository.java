@@ -17,6 +17,10 @@ public interface KhachHangRepository extends JpaRepository<KhachHang, Long> {
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
+    @Query(value = "SELECT COUNT(*) FROM khach_hang WHERE so_cccd = :soCccd",
+            nativeQuery = true)
+    long countAllSoCccdIncludingDeleted(@Param("soCccd") String soCccd);
+
     @Query(value = "SELECT COUNT(*) FROM khach_hang WHERE so_cccd = :soCccd AND id <> :id",
             nativeQuery = true)
     long countSoCccdIncludingDeleted(@Param("soCccd") String soCccd, @Param("id") Long id);
