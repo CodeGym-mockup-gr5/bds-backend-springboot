@@ -11,6 +11,7 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.goiy.dto.GoiYBatDongSanResponse;
 import com.codegym.bds_backend.khachhang.KhachHang;
+import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhucau.NhuCau;
 import com.codegym.bds_backend.nhucau.NhuCauRepository;
 import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
@@ -43,6 +44,7 @@ public class GoiYBatDongSanService {
 
     private final NhuCauRepository nhuCauRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+    private final KhachHangRepository khachHangRepository;
     private final BatDongSanRepository batDongSanRepository;
     private final HinhAnhBdsRepository hinhAnhBdsRepository;
     private final BatDongSanMapper batDongSanMapper;
@@ -52,6 +54,9 @@ public class GoiYBatDongSanService {
         TaiKhoan taiKhoan = findTaiKhoanHopLe(taiKhoanId);
         NhuCau nhuCau = nhuCauRepository.findById(nhuCauId)
                 .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY_NHU_CAU));
+        if (!khachHangRepository.existsById(nhuCau.getKhachHang().getId())) {
+            throw new NotFoundException(MSG_KHONG_TIM_THAY_NHU_CAU);
+        }
         boolean laNoiBo = taiKhoan.getNhanVien() != null;
         kiemTraQuyenXemGoiY(taiKhoan, laNoiBo, nhuCau);
         if (nhuCau.getTrangThai() != TrangThaiNhuCau.DA_DUYET) {

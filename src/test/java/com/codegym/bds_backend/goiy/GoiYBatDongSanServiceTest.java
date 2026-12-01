@@ -22,6 +22,7 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.goiy.dto.GoiYBatDongSanResponse;
 import com.codegym.bds_backend.khachhang.KhachHang;
+import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhucau.NhuCau;
 import com.codegym.bds_backend.nhucau.NhuCauRepository;
@@ -51,6 +52,9 @@ class GoiYBatDongSanServiceTest {
 
     @Mock
     private TaiKhoanRepository taiKhoanRepository;
+
+    @Mock
+    private KhachHangRepository khachHangRepository;
 
     @Mock
     private BatDongSanRepository batDongSanRepository;
@@ -125,6 +129,11 @@ class GoiYBatDongSanServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(taiKhoan.getId())).thenReturn(Optional.of(taiKhoan));
     }
 
+    private void giaLapNhuCau(boolean khachConTonTai) {
+        when(nhuCauRepository.findById(1503L)).thenReturn(Optional.of(nhuCau));
+        when(khachHangRepository.existsById(khachCuaNhuCau.getId())).thenReturn(khachConTonTai);
+    }
+
     private void giaLapUngVien(List<BatDongSan> ungVien) {
         when(batDongSanRepository.findAll(ArgumentMatchers.<Specification<BatDongSan>>any())).thenReturn(ungVien);
     }
@@ -142,9 +151,21 @@ class GoiYBatDongSanServiceTest {
     }
 
     @Test
+    void shouldThrowNotFoundWhenKhachCuaNhuCauDaBiXoa() {
+        giaLapTaiKhoan(taiKhoanKhach(chuBdsKhac));
+        giaLapNhuCau(false);
+
+        NotFoundException ex = assertThrows(NotFoundException.class,
+                () -> goiYBatDongSanService.findGoiYBatDongSan(2L, 1503L));
+
+        assertEquals("Không tìm thấy nhu cầu", ex.getMessage());
+        verifyNoInteractions(batDongSanRepository);
+    }
+
+    @Test
     void shouldThrowForbiddenWhenKhachXemNhuCauCuaNguoiKhac() {
         giaLapTaiKhoan(taiKhoanKhach(chuBdsKhac));
-        when(nhuCauRepository.findById(1503L)).thenReturn(Optional.of(nhuCau));
+        giaLapNhuCau(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> goiYBatDongSanService.findGoiYBatDongSan(2L, 1503L));
@@ -157,7 +178,7 @@ class GoiYBatDongSanServiceTest {
     void shouldThrowConflictWhenNhuCauChuaDuyet() {
         nhuCau.setTrangThai(TrangThaiNhuCau.CHO_DUYET);
         giaLapTaiKhoan(taiKhoanKhach(khachCuaNhuCau));
-        when(nhuCauRepository.findById(1503L)).thenReturn(Optional.of(nhuCau));
+        giaLapNhuCau(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> goiYBatDongSanService.findGoiYBatDongSan(2L, 1503L));
@@ -178,7 +199,7 @@ class GoiYBatDongSanServiceTest {
     @Test
     void shouldSapXepTheoDiemRoiNgayDangRoiIdVaGioiHan10() {
         giaLapTaiKhoan(taiKhoanNhanVien());
-        when(nhuCauRepository.findById(1503L)).thenReturn(Optional.of(nhuCau));
+        giaLapNhuCau(true);
         List<BatDongSan> ungVien = new ArrayList<>();
         for (long id = 1; id <= 9; id++) {
             ungVien.add(bds(id, "3500000000", NGAY_GOC.plusDays(id % 3)));
@@ -202,7 +223,7 @@ class GoiYBatDongSanServiceTest {
     @Test
     void shouldGanAnhDaiDienVaAnChuSoHuuWhenKhachXem() {
         giaLapTaiKhoan(taiKhoanKhach(khachCuaNhuCau));
-        when(nhuCauRepository.findById(1503L)).thenReturn(Optional.of(nhuCau));
+        giaLapNhuCau(true);
         BatDongSan bds = bds(30L, "3500000000", NGAY_GOC);
         giaLapUngVien(List.of(bds));
         HinhAnhBds anh = new HinhAnhBds();

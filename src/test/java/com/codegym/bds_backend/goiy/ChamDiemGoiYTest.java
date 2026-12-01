@@ -184,6 +184,12 @@ class ChamDiemGoiYTest {
     }
 
     @Test
+    void shouldLoaiWhenGiaBang0() {
+        assertBiLoai(NHU_CAU, bds("90", "0"));
+        assertBiLoai(NHU_CAU_KHONG_GIA, bds("90", "0"));
+    }
+
+    @Test
     void shouldLoaiWhenTongDiem59() {
         assertBiLoai(NHU_CAU, bds("100.6", "4600000000"));
     }

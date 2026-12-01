@@ -2,7 +2,9 @@ package com.codegym.bds_backend.goiy;
 
 import com.codegym.bds_backend.batdongsan.BatDongSan;
 import com.codegym.bds_backend.batdongsan.TinhTrangBds;
+import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhucau.NhuCau;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -19,11 +21,14 @@ public final class GoiYBatDongSanSpecifications {
 
     public static Specification<BatDongSan> filterBatDongSanSoBo(NhuCau nhuCau) {
         return (root, query, cb) -> {
+            Join<BatDongSan, KhachHang> chuSoHuu = root.join("khachHang");
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("tinhTrang"), TinhTrangBds.CO_SAN));
             predicates.add(cb.isNull(root.get("deletedAt")));
             predicates.add(cb.equal(root.get("loaiBds"), nhuCau.getLoaiBds()));
-            predicates.add(cb.notEqual(root.get("khachHang").get("id"), nhuCau.getKhachHang().getId()));
+            predicates.add(cb.isNull(chuSoHuu.get("deletedAt")));
+            predicates.add(cb.notEqual(chuSoHuu.get("id"), nhuCau.getKhachHang().getId()));
+            predicates.add(cb.greaterThan(root.<BigDecimal>get("gia"), BigDecimal.ZERO));
             predicates.add(cb.between(root.<BigDecimal>get("dienTich"),
                     nhuCau.getDienTichMin().multiply(HE_SO_DIEN_TICH_MIN),
                     nhuCau.getDienTichMax().multiply(HE_SO_DIEN_TICH_MAX)));

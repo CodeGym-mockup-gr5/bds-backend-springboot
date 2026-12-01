@@ -23,6 +23,9 @@ public final class ChamDiemGoiY {
     }
 
     public static Optional<KetQuaChamDiem> scoreBatDongSan(DuLieuNhuCauChamDiem nhuCau, DuLieuBdsChamDiem bds) {
+        if (bds.gia() == null || bds.gia().signum() <= 0) {
+            return Optional.empty();
+        }
         Optional<DiemTieuChi> gia = nhuCau.coNganSach()
                 ? scoreGia(nhuCau, bds)
                 : Optional.of(new DiemTieuChi(DIEM_GIA_KHONG_NGAN_SACH, TieuChiGoiY.GIA, DIEM_GIA.intValue(),
