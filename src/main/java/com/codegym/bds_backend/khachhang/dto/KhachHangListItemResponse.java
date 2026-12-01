@@ -12,12 +12,10 @@ public record KhachHangListItemResponse(
         boolean laKhMua,
         boolean laKhBan,
         TrangThaiDuyet trangThaiDuyet,
-        @Schema(description = "Số điện thoại (chỉ Admin thấy, Nhân viên nhận null)")
         String soDienThoai,
-        String email,
-        String soCccd) {
+        String email) {
 
-    public static KhachHangListItemResponse fromEntity(KhachHang khachHang, boolean showPhone) {
+    public static KhachHangListItemResponse fromEntity(KhachHang khachHang) {
         return new KhachHangListItemResponse(
                 khachHang.getId(),
                 khachHang.getMaKh(),
@@ -25,8 +23,7 @@ public record KhachHangListItemResponse(
                 khachHang.isLaKhMua(),
                 khachHang.isLaKhBan(),
                 khachHang.getTrangThaiDuyet(),
-                showPhone ? khachHang.getSoDienThoai() : null,
-                khachHang.getEmail(),
-                khachHang.getSoCccd());
+                khachHang.getSoDienThoai(),
+                khachHang.getEmail());
     }
 }

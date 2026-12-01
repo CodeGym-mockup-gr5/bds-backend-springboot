@@ -41,7 +41,7 @@ public class KhachHangController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     @Operation(summary = "Xem danh sách khách hàng có tìm kiếm, lọc loại khách và phân trang",
-            description = "Admin và Nhân viên truy cập được. Số điện thoại chỉ trả về cho Admin (D14).")
+            description = "Admin và Nhân viên truy cập được. Không trả về số CCCD trong bảng danh sách.")
     public ApiResponse<PageResponse<KhachHangListItemResponse>> getDanhSachKhachHang(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) LoaiKhachHang loaiKh,
@@ -56,7 +56,7 @@ public class KhachHangController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     @Operation(summary = "Xem thông tin chi tiết một khách hàng",
-            description = "Admin và Nhân viên truy cập được. Số điện thoại chỉ trả về cho Admin (D14).")
+            description = "Admin và Nhân viên truy cập được. Số CCCD chỉ trả về cho Admin.")
     public ApiResponse<KhachHangResponse> getChiTietKhachHang(
             @PathVariable Long id,
             @AuthenticationPrincipal JwtPrincipal principal) {
@@ -95,8 +95,10 @@ public class KhachHangController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Xóa mềm khách hàng",
             description = "Chỉ Admin. Xóa mềm bằng cách cập nhật deleted_at.")
-    public ApiResponse<Void> deleteKhachHang(@PathVariable Long id) {
-        khachHangService.deleteKhachHang(id);
+    public ApiResponse<Void> deleteKhachHang(
+            @PathVariable Long id,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        khachHangService.deleteKhachHang(id, principal);
         return ApiResponse.ok(null, "Xóa khách hàng thành công");
     }
 }

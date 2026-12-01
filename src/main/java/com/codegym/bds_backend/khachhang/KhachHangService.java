@@ -5,7 +5,6 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
-import com.codegym.bds_backend.common.enums.VaiTro;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
@@ -21,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class KhachHangService {
     private static final String MSG_NOT_FOUND = "Không tìm thấy khách hàng";
     private static final String MSG_CHON_LOAI_KH = "Vui lòng chọn ít nhất một loại khách hàng";
+    private static final String MSG_TAI_KHOAN_NOT_FOUND = "Không tìm thấy tài khoản";
+    private static final String MSG_TAI_KHOAN_BI_KHOA = "Tài khoản đã bị khóa";
+    private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
+    private static final String MSG_KHONG_CO_QUYEN = "Bạn không có quyền thực hiện chức năng này";
 
     private final KhachHangRepository khachHangRepository;
     private final NhanVienRepository nhanVienRepository;
@@ -39,26 +43,28 @@ public class KhachHangService {
     @Transactional(readOnly = true)
     public PageResponse<KhachHangListItemResponse> findDanhSachKhachHang(
             String keyword, LoaiKhachHang loaiKh, Pageable pageable, JwtPrincipal principal) {
-        boolean isAdmin = isAdmin(principal);
-        String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        findTaiKhoanNhanVienHopLe(principal);
+        String cleanKeyword = (keyword != null && !keyword.isBlank()) ? escapeLike(keyword.trim()) : null;
         Boolean laKhMua = loaiKh == LoaiKhachHang.MUA ? Boolean.TRUE : null;
         Boolean laKhBan = loaiKh == LoaiKhachHang.BAN ? Boolean.TRUE : null;
 
         Page<KhachHang> page = khachHangRepository.searchKhachHang(
-                cleanKeyword, laKhMua, laKhBan, isAdmin, pageable);
-        return PageResponse.of(page.map(kh -> KhachHangListItemResponse.fromEntity(kh, isAdmin)));
+                cleanKeyword, laKhMua, laKhBan, pageable);
+        return PageResponse.of(page.map(KhachHangListItemResponse::fromEntity));
     }
 
     @Transactional(readOnly = true)
     public KhachHangResponse findKhachHangById(Long id, JwtPrincipal principal) {
+        boolean laAdmin = findTaiKhoanNhanVienHopLe(principal).getNhanVien().isLaAdmin();
         KhachHang khachHang = khachHangRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(MSG_NOT_FOUND));
         TaiKhoan taiKhoan = taiKhoanRepository.findByKhachHangId(id).orElse(null);
-        return KhachHangResponse.fromEntity(khachHang, taiKhoan, isAdmin(principal));
+        return KhachHangResponse.fromEntity(khachHang, taiKhoan, laAdmin);
     }
 
     @Transactional
     public KhachHangResponse createKhachHang(CreateKhachHangRequest request, JwtPrincipal principal) {
+        boolean laAdmin = findTaiKhoanNhanVienHopLe(principal).getNhanVien().isLaAdmin();
         validateLoaiKhachHang(request.laKhMua(), request.laKhBan());
 
         String email = request.email();
@@ -103,11 +109,12 @@ public class KhachHangService {
         }
 
         log.info("Tạo mới khách hàng thành công, id: {}, mã: {}", kh.getId(), kh.getMaKh());
-        return KhachHangResponse.fromEntity(kh, taiKhoan, isAdmin(principal));
+        return KhachHangResponse.fromEntity(kh, taiKhoan, laAdmin);
     }
 
     @Transactional
     public KhachHangResponse updateKhachHang(Long id, UpdateKhachHangRequest request, JwtPrincipal principal) {
+        findAdminHopLe(principal);
         validateLoaiKhachHang(request.laKhMua(), request.laKhBan());
 
         KhachHang kh = khachHangRepository.findById(id)
@@ -140,11 +147,12 @@ public class KhachHangService {
 
         kh = khachHangRepository.save(kh);
         log.info("Cập nhật thông tin khách hàng thành công, id: {}", id);
-        return KhachHangResponse.fromEntity(kh, taiKhoan, isAdmin(principal));
+        return KhachHangResponse.fromEntity(kh, taiKhoan, true);
     }
 
     @Transactional
-    public void deleteKhachHang(Long id) {
+    public void deleteKhachHang(Long id, JwtPrincipal principal) {
+        findAdminHopLe(principal);
         KhachHang kh = khachHangRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(MSG_NOT_FOUND));
         khachHangRepository.delete(kh);
@@ -157,9 +165,35 @@ public class KhachHangService {
         }
     }
 
-    private static boolean isAdmin(JwtPrincipal principal) {
-        return principal != null
-                && principal.roles() != null
-                && principal.roles().contains(VaiTro.ADMIN.authority());
+    private TaiKhoan findAdminHopLe(JwtPrincipal principal) {
+        TaiKhoan taiKhoan = findTaiKhoanNhanVienHopLe(principal);
+        if (!taiKhoan.getNhanVien().isLaAdmin()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_KHONG_CO_QUYEN);
+        }
+        return taiKhoan;
+    }
+
+    private TaiKhoan findTaiKhoanNhanVienHopLe(JwtPrincipal principal) {
+        if (principal == null || principal.userId() == null) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
+        }
+        TaiKhoan taiKhoan = taiKhoanRepository
+                .findWithChuSoHuuById(principal.userId())
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .orElseThrow(() -> new NotFoundException(MSG_TAI_KHOAN_NOT_FOUND));
+        if (taiKhoan.isBiKhoa()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_TAI_KHOAN_BI_KHOA);
+        }
+        if (taiKhoan.getNhanVien() == null) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHI_DANH_CHO_NHAN_VIEN);
+        }
+        return taiKhoan;
+    }
+
+    static String escapeLike(String giaTri) {
+        return giaTri
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }
