@@ -3,6 +3,7 @@ package com.codegym.bds_backend.thongke;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKeItemResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
@@ -28,6 +30,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -80,7 +83,7 @@ class ThongKeControllerTest {
                 new BigDecimal("36000000"),
                 new BigDecimal("2400000000"),
                 new BigDecimal("36000000"));
-        when(thongKeService.getThongKe(2026, null, 0, 10)).thenReturn(response);
+        when(thongKeService.getThongKe(1L, 2026, null, 0, 10)).thenReturn(response);
 
         mockMvc.perform(get(URL_THONG_KE)
                         .param("nam", "2026")
@@ -117,7 +120,7 @@ class ThongKeControllerTest {
                 new BigDecimal("66000000"),
                 new BigDecimal("3300000000"),
                 new BigDecimal("66000000"));
-        when(thongKeService.getChiTietGiaoDich(2026, 8, 0, 10)).thenReturn(response);
+        when(thongKeService.getChiTietGiaoDich(1L, 2026, 8, 0, 10)).thenReturn(response);
 
         mockMvc.perform(get(URL_GIAO_DICH)
                         .param("nam", "2026")
@@ -140,7 +143,7 @@ class ThongKeControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success", is(false)));
 
-        verify(thongKeService, never()).getThongKe(anyInt(), anyInt(), anyInt(), anyInt());
+        verify(thongKeService, never()).getThongKe(any(), any(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -163,8 +166,26 @@ class ThongKeControllerTest {
     }
 
     @Test
+    void shouldReturnUnauthorizedOrForbiddenWhenServiceRejectsStaleAdminToken() throws Exception {
+        when(thongKeService.getThongKe(1L, null, null, 0, 10))
+                .thenThrow(new BusinessException(
+                        HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại hoặc không còn hiệu lực"));
+        mockMvc.perform(get(URL_THONG_KE).with(user("ROLE_ADMIN")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Tài khoản không tồn tại hoặc không còn hiệu lực")));
+
+        when(thongKeService.getChiTietGiaoDich(1L, null, null, 0, 10))
+                .thenThrow(new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này"));
+        mockMvc.perform(get(URL_GIAO_DICH).with(user("ROLE_ADMIN")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Bạn không có quyền thực hiện chức năng này")));
+    }
+
+    @Test
     void shouldReturnBadRequestWhenQueryParamsAreInvalid() throws Exception {
-        when(thongKeService.getThongKe(2026, 13, 0, 10))
+        when(thongKeService.getThongKe(1L, 2026, 13, 0, 10))
                 .thenThrow(BadRequestException.fieldError("thang", "Tháng thống kê phải từ 1 đến 12"));
 
         mockMvc.perform(get(URL_THONG_KE)

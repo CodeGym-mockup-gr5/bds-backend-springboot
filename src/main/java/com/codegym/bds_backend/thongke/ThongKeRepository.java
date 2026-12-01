@@ -34,15 +34,26 @@ public interface ThongKeRepository extends JpaRepository<GiaoDich, Long> {
             @Param("tuNgay") LocalDate tuNgay,
             @Param("denNgay") LocalDate denNgay);
 
-    @Query(value = "SELECT new com.codegym.bds_backend.thongke.GiaoDichThongKeProjection("
-            + "g.id, g.maGd, g.ngayGd, b.id, b.viTri, b.diaChi, g.soTien, g.tyLeHoaHong, g.loiNhuan) "
-            + "FROM GiaoDich g LEFT JOIN g.batDongSan b "
-            + "WHERE g.tinhTrang = :tinhTrang AND g.ngayGd >= :tuNgay AND g.ngayGd < :denNgay "
-            + "ORDER BY g.ngayGd DESC, g.id DESC",
-            countQuery = "SELECT COUNT(g) FROM GiaoDich g "
-                    + "WHERE g.tinhTrang = :tinhTrang AND g.ngayGd >= :tuNgay AND g.ngayGd < :denNgay")
+    @Query(
+            value = "SELECT g.id AS id, g.ma_gd AS maGd, g.ngay_gd AS ngayGd, "
+                    + "COALESCE(b.id, g.bat_dong_san_id) AS batDongSanId, "
+                    + "b.vi_tri AS viTri, b.dia_chi AS diaChi, "
+                    + "g.so_tien AS soTien, g.ty_le_hoa_hong AS tyLeHoaHong, g.loi_nhuan AS loiNhuan "
+                    + "FROM giao_dich g "
+                    + "LEFT JOIN bat_dong_san b ON g.bat_dong_san_id = b.id "
+                    + "WHERE g.deleted_at IS NULL "
+                    + "AND g.tinh_trang = :tinhTrang "
+                    + "AND g.ngay_gd >= :tuNgay "
+                    + "AND g.ngay_gd < :denNgay "
+                    + "ORDER BY g.ngay_gd DESC, g.id DESC",
+            countQuery = "SELECT COUNT(*) FROM giao_dich g "
+                    + "WHERE g.deleted_at IS NULL "
+                    + "AND g.tinh_trang = :tinhTrang "
+                    + "AND g.ngay_gd >= :tuNgay "
+                    + "AND g.ngay_gd < :denNgay",
+            nativeQuery = true)
     Page<GiaoDichThongKeProjection> findChiTietGiaoDich(
-            @Param("tinhTrang") TinhTrangGiaoDich tinhTrang,
+            @Param("tinhTrang") String tinhTrang,
             @Param("tuNgay") LocalDate tuNgay,
             @Param("denNgay") LocalDate denNgay,
             Pageable pageable);

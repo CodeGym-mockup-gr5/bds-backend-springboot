@@ -1,5 +1,6 @@
 package com.codegym.bds_backend.thongke;
 
+import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeResponse;
@@ -7,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -30,8 +32,10 @@ public class ThongKeController {
             @RequestParam(required = false) Integer nam,
             @RequestParam(required = false) Integer thang,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.ok(thongKeService.getThongKe(nam, thang, page, size));
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        Long taiKhoanId = principal != null ? principal.userId() : null;
+        return ApiResponse.ok(thongKeService.getThongKe(taiKhoanId, nam, thang, page, size));
     }
 
     @GetMapping("/giao-dich")
@@ -43,7 +47,9 @@ public class ThongKeController {
             @RequestParam(required = false) Integer nam,
             @RequestParam(required = false) Integer thang,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.ok(thongKeService.getChiTietGiaoDich(nam, thang, page, size));
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        Long taiKhoanId = principal != null ? principal.userId() : null;
+        return ApiResponse.ok(thongKeService.getChiTietGiaoDich(taiKhoanId, nam, thang, page, size));
     }
 }

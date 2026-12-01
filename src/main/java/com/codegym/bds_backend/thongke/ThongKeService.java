@@ -1,7 +1,10 @@
 package com.codegym.bds_backend.thongke;
 
+import com.codegym.bds_backend.auth.TaiKhoan;
+import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
@@ -20,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,8 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ThongKeService {
-    private static final ZoneId MUIDO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String DON_VI_TIEN_VND = "VND";
+    private static final String VI_TRI_MAC_DINH = "Không xác định";
     private static final int NAM_TOI_THIEU = 2000;
     private static final int NAM_TOI_DA = 2100;
     private static final int SO_THANG_TRONG_NAM = 12;
@@ -48,9 +54,12 @@ public class ThongKeService {
     private static final Pattern CHI_SO = Pattern.compile("^\\d+$");
 
     private final ThongKeRepository thongKeRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
 
-    public ThongKeResponse getThongKe(Integer nam, Integer thang, int page, int size) {
-        int namHienTai = LocalDate.now(MUIDO_VN).getYear();
+    public ThongKeResponse getThongKe(Long taiKhoanId, Integer nam, Integer thang, int page, int size) {
+        kiemTraQuyenAdminConHieuLuc(taiKhoanId);
+
+        int namHienTai = LocalDate.now(MUI_GIO_VN).getYear();
         int namChon = validateNam(nam, namHienTai);
         validateThang(thang);
         Pageable pageable = taoPageable(page, size);
@@ -58,11 +67,12 @@ public class ThongKeService {
         KhoangNgay kyThongKe = xacDinhKhoangNgay(namChon, thang);
         KhoangNgay caNam = xacDinhKhoangNgay(namChon, null);
 
-        List<Integer> danhSachNam = buildDanhSachNam(namHienTai);
+        List<Integer> danhSachNam = buildDanhSachNam(namHienTai, namChon);
         ThongKeKyProjection tongHop = layTongHopKy(kyThongKe);
         List<ThongKeThangItemResponse> bieuDo = buildBieuDo12Thang(caNam);
         Page<GiaoDichThongKeItemResponse> trangGiaoDich = thongKeRepository
-                .findChiTietGiaoDich(TinhTrangGiaoDich.THANH_CONG, kyThongKe.tuNgay(), kyThongKe.denNgay(), pageable)
+                .findChiTietGiaoDich(
+                        TinhTrangGiaoDich.THANH_CONG.name(), kyThongKe.tuNgay(), kyThongKe.denNgay(), pageable)
                 .map(ThongKeService::toItemResponse);
 
         BigDecimal tongGiaCaTrang = tinhTong(trangGiaoDich.getContent(), GiaoDichThongKeItemResponse::giaCa);
@@ -88,8 +98,11 @@ public class ThongKeService {
                 tongLoiNhuanKy);
     }
 
-    public GiaoDichThongKePageResponse getChiTietGiaoDich(Integer nam, Integer thang, int page, int size) {
-        int namHienTai = LocalDate.now(MUIDO_VN).getYear();
+    public GiaoDichThongKePageResponse getChiTietGiaoDich(
+            Long taiKhoanId, Integer nam, Integer thang, int page, int size) {
+        kiemTraQuyenAdminConHieuLuc(taiKhoanId);
+
+        int namHienTai = LocalDate.now(MUI_GIO_VN).getYear();
         int namChon = validateNam(nam, namHienTai);
         validateThang(thang);
         Pageable pageable = taoPageable(page, size);
@@ -97,7 +110,8 @@ public class ThongKeService {
         KhoangNgay kyThongKe = xacDinhKhoangNgay(namChon, thang);
         ThongKeKyProjection tongHop = layTongHopKy(kyThongKe);
         Page<GiaoDichThongKeItemResponse> trangGiaoDich = thongKeRepository
-                .findChiTietGiaoDich(TinhTrangGiaoDich.THANH_CONG, kyThongKe.tuNgay(), kyThongKe.denNgay(), pageable)
+                .findChiTietGiaoDich(
+                        TinhTrangGiaoDich.THANH_CONG.name(), kyThongKe.tuNgay(), kyThongKe.denNgay(), pageable)
                 .map(ThongKeService::toItemResponse);
 
         BigDecimal tongGiaCaTrang = tinhTong(trangGiaoDich.getContent(), GiaoDichThongKeItemResponse::giaCa);
@@ -123,7 +137,27 @@ public class ThongKeService {
         if (!nhanViTri.isEmpty() && !khuVuc.isEmpty()) {
             return nhanViTri + " · " + khuVuc;
         }
-        return !nhanViTri.isEmpty() ? nhanViTri : khuVuc;
+        if (!nhanViTri.isEmpty()) {
+            return nhanViTri;
+        }
+        return !khuVuc.isEmpty() ? khuVuc : VI_TRI_MAC_DINH;
+    }
+
+    private void kiemTraQuyenAdminConHieuLuc(Long taiKhoanId) {
+        if (taiKhoanId == null) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
+        }
+        TaiKhoan taiKhoan = taiKhoanRepository
+                .findWithChuSoHuuById(taiKhoanId)
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại hoặc không còn hiệu lực"));
+        if (taiKhoan.isBiKhoa()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa");
+        }
+        if (taiKhoan.getNhanVien() == null || !taiKhoan.getNhanVien().isLaAdmin()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
+        }
     }
 
     private ThongKeKyProjection layTongHopKy(KhoangNgay khoangNgay) {
@@ -135,9 +169,10 @@ public class ThongKeService {
         return tongHop;
     }
 
-    private List<Integer> buildDanhSachNam(int namHienTai) {
+    private List<Integer> buildDanhSachNam(int namHienTai, int namChon) {
         Set<Integer> tapNam = new LinkedHashSet<>();
         tapNam.add(namHienTai);
+        tapNam.add(namChon);
         List<Integer> namTrongDb = thongKeRepository.findDanhSachNamGiaoDich(TinhTrangGiaoDich.THANH_CONG);
         if (namTrongDb != null) {
             for (Integer namItem : namTrongDb) {
@@ -168,25 +203,38 @@ public class ThongKeService {
     }
 
     private static GiaoDichThongKeItemResponse toItemResponse(GiaoDichThongKeProjection p) {
-        String maGd = (p.maGd() != null && !p.maGd().isBlank())
-                ? p.maGd().trim()
-                : (p.id() != null ? MaHienThi.format(MaHienThi.GIAO_DICH, p.id()) : "");
-        BigDecimal giaCa = macDinhKhong(p.soTien());
-        BigDecimal tyLeHoaHong = macDinhKhong(p.tyLeHoaHong());
-        BigDecimal loiNhuan = p.loiNhuan() != null
-                ? p.loiNhuan()
+        String maGd = (p.getMaGd() != null && !p.getMaGd().isBlank())
+                ? p.getMaGd().trim()
+                : (p.getId() != null ? MaHienThi.format(MaHienThi.GIAO_DICH, p.getId()) : "");
+        ViTri viTri = parseViTri(p.getViTri());
+        BigDecimal giaCa = macDinhKhong(p.getSoTien());
+        BigDecimal tyLeHoaHong = macDinhKhong(p.getTyLeHoaHong());
+        BigDecimal loiNhuan = p.getLoiNhuan() != null
+                ? p.getLoiNhuan()
                 : giaCa.multiply(tyLeHoaHong).divide(MOT_TRAM, 0, RoundingMode.HALF_UP);
         return new GiaoDichThongKeItemResponse(
-                p.id(),
+                p.getId(),
                 maGd,
-                p.ngayGd(),
-                p.batDongSanId(),
-                p.viTri(),
-                p.diaChi(),
-                formatViTriBds(p.viTri(), p.diaChi()),
+                p.getNgayGd(),
+                p.getBatDongSanId(),
+                viTri,
+                p.getDiaChi(),
+                formatViTriBds(viTri, p.getDiaChi()),
                 giaCa,
                 tyLeHoaHong,
                 loiNhuan);
+    }
+
+    private static ViTri parseViTri(String rawViTri) {
+        if (rawViTri == null || rawViTri.isBlank()) {
+            return null;
+        }
+        try {
+            return ViTri.valueOf(rawViTri.trim());
+        } catch (IllegalArgumentException e) {
+            log.warn("Giá trị vị trí BĐS không hợp lệ trong lịch sử giao dịch: {}", rawViTri);
+            return null;
+        }
     }
 
     private static String trichXuatKhuVuc(String diaChi) {
@@ -271,7 +319,7 @@ public class ThongKeService {
 
     private static BigDecimal tinhTong(
             List<GiaoDichThongKeItemResponse> danhSach,
-            java.util.function.Function<GiaoDichThongKeItemResponse, BigDecimal> layGiaTri) {
+            Function<GiaoDichThongKeItemResponse, BigDecimal> layGiaTri) {
         BigDecimal tong = BigDecimal.ZERO;
         for (GiaoDichThongKeItemResponse dong : danhSach) {
             tong = tong.add(macDinhKhong(layGiaTri.apply(dong)));
