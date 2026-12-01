@@ -18,15 +18,15 @@ public record KhachHangResponse(
         LocalDate ngaySinh,
         GioiTinh gioiTinh,
         String diaChi,
-        @Schema(description = "Số điện thoại (chỉ Admin thấy, Nhân viên nhận null)")
         String soDienThoai,
         String email,
+        @Schema(description = "Số CCCD (chỉ Admin thấy, Nhân viên nhận null)")
         String soCccd,
         Long taiKhoanId,
         String tenDangNhap,
         Boolean daDatMatKhau) {
 
-    public static KhachHangResponse fromEntity(KhachHang khachHang, TaiKhoan taiKhoan, boolean showPhone) {
+    public static KhachHangResponse fromEntity(KhachHang khachHang, TaiKhoan taiKhoan, boolean showCccd) {
         return new KhachHangResponse(
                 khachHang.getId(),
                 khachHang.getMaKh(),
@@ -37,9 +37,9 @@ public record KhachHangResponse(
                 khachHang.getNgaySinh(),
                 khachHang.getGioiTinh(),
                 khachHang.getDiaChi(),
-                showPhone ? khachHang.getSoDienThoai() : null,
+                khachHang.getSoDienThoai(),
                 khachHang.getEmail(),
-                khachHang.getSoCccd(),
+                showCccd ? khachHang.getSoCccd() : null,
                 taiKhoan != null ? taiKhoan.getId() : null,
                 taiKhoan != null ? taiKhoan.getTenDangNhap() : null,
                 taiKhoan != null ? taiKhoan.getMatKhauHash() != null : null);

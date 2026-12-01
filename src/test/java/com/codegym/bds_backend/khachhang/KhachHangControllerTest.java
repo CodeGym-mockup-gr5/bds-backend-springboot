@@ -50,8 +50,8 @@ class KhachHangControllerTest {
     @Test
     void shouldReturnListWhenNhanVienRequests() throws Exception {
         KhachHangListItemResponse item = new KhachHangListItemResponse(
-                12L, "KH012", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET, null,
-                "an@example.com", "001234567890");
+                12L, "KH012", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET,
+                "0912345678", "an@example.com");
         when(khachHangService.findDanhSachKhachHang(any(), any(), any(), any()))
                 .thenReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
 
@@ -59,7 +59,8 @@ class KhachHangControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.content[0].maKh", is("KH012")))
-                .andExpect(jsonPath("$.data.content[0].soDienThoai", nullValue()));
+                .andExpect(jsonPath("$.data.content[0].soDienThoai", is("0912345678")))
+                .andExpect(jsonPath("$.data.content[0].soCccd").doesNotExist());
     }
 
     @Test
@@ -75,7 +76,23 @@ class KhachHangControllerTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.maKh", is("KH012")))
                 .andExpect(jsonPath("$.data.soDienThoai", is("0912345678")))
+                .andExpect(jsonPath("$.data.soCccd", is("001234567890")))
                 .andExpect(jsonPath("$.data.tenDangNhap", is("kh012")));
+    }
+
+    @Test
+    void shouldReturnDetailWithNullCccdWhenNhanVienRequests() throws Exception {
+        KhachHangResponse detail = new KhachHangResponse(
+                12L, "KH012", "Nguyễn Văn An", true, true, TrangThaiDuyet.DA_DUYET,
+                LocalDate.of(1995, 5, 20), GioiTinh.NAM, "Hà Nội", "0912345678",
+                "an@example.com", null, 50L, "kh012", true);
+        when(khachHangService.findKhachHangById(eq(12L), any())).thenReturn(detail);
+
+        mockMvc.perform(get(BASE_URL + "/{id}", 12L).with(user("ROLE_NHAN_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.soDienThoai", is("0912345678")))
+                .andExpect(jsonPath("$.data.email", is("an@example.com")))
+                .andExpect(jsonPath("$.data.soCccd", nullValue()));
     }
 
     @Test
