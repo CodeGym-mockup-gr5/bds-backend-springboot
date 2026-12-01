@@ -7,6 +7,7 @@ import java.time.LocalDate;
 public record GiaoDichListItemResponse(
         Long id,
         String maGd,
+        String moTa,
         NhanVienTomTatResponse nhanVien,
         KhachHangTomTatResponse benMua,
         KhachHangTomTatResponse benBan,

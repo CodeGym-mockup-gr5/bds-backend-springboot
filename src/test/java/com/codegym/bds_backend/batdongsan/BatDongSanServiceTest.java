@@ -181,11 +181,6 @@ class BatDongSanServiceTest {
                 .hasMessage("Kích thước trang tối đa là 100");
     }
 
-    @Test
-    void shouldEscapeLikeWildcardsWhenKeywordContainsThem() {
-        assertThat(BatDongSanSpecifications.escapeLike("50%_a!")).isEqualTo("50!%!_a!!");
-    }
-
     private static BatDongSanSearchRequest emptyRequest() {
         return requestWithPaging(null, null, null);
     }

@@ -24,8 +24,9 @@ public class GiaoDichController {
 
     @Operation(
             summary = "Xem danh sách giao dịch",
-            description = "SRS 5.8.1. Chỉ Admin và nhân viên. Tìm theo từ khóa trong mã GD, mã NV, mã hoặc tên "
-                    + "bên mua, bên bán và mã BĐS. Mới nhất trước theo ngày giao dịch, 20 dòng mỗi trang (Q30).")
+            description = "SRS 5.8.1. Chỉ Admin và nhân viên. Tìm theo từ khóa trong mã GD, mã hoặc tên nhân viên, "
+                    + "mã hoặc tên bên mua, bên bán và mã BĐS. Mới nhất trước theo ngày giao dịch, "
+                    + "mặc định 10 dòng mỗi trang.")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     public ApiResponse<PageResponse<GiaoDichListItemResponse>> searchGiaoDich(
