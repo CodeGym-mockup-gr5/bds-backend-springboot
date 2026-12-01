@@ -191,7 +191,67 @@ class NhuCauKhachHangControllerTest {
                  "giaMin":3000000000,"giaMax":5000000000}
                 """)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field", is("dienTichMin")));
+                .andExpect(jsonPath("$.errors.length()", is(1)))
+                .andExpect(jsonPath("$.errors[0].field", is("dienTichMin")))
+                .andExpect(jsonPath("$.errors[0].message",
+                        is("Diện tích tối thiểu không quá 99.999.999 m² và tối đa 2 chữ số thập phân")));
+    }
+
+    @Test
+    void shouldReturnFieldErrorWhenDienTichMaxQuaHaiChuSoThapPhan() throws Exception {
+        guiTaoNhuCau("""
+                {"loaiBds":"NHA_O","viTri":"TRUNG_TAM","dienTichMin":60,"dienTichMax":90.555,
+                 "giaMin":3000000000,"giaMax":5000000000}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()", is(1)))
+                .andExpect(jsonPath("$.errors[0].field", is("dienTichMax")));
+    }
+
+    @Test
+    void shouldReturnFieldErrorWhenDienTichMaxChinChuSoNguyen() throws Exception {
+        guiTaoNhuCau("""
+                {"loaiBds":"NHA_O","viTri":"TRUNG_TAM","dienTichMin":60,"dienTichMax":123456789,
+                 "giaMin":3000000000,"giaMax":5000000000}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()", is(1)))
+                .andExpect(jsonPath("$.errors[0].field", is("dienTichMax")))
+                .andExpect(jsonPath("$.errors[0].message",
+                        is("Diện tích tối đa không quá 99.999.999 m² và tối đa 2 chữ số thập phân")));
+    }
+
+    @Test
+    void shouldReturnFieldErrorWhenDienTichMinChinChuSoNguyen() throws Exception {
+        guiTaoNhuCau("""
+                {"loaiBds":"NHA_O","viTri":"TRUNG_TAM","dienTichMin":123456789,"dienTichMax":123456789,
+                 "giaMin":3000000000,"giaMax":5000000000}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("dienTichMin")));
+    }
+
+    @Test
+    void shouldReturnFieldErrorWhenGiaMaxMuoiSauChuSo() throws Exception {
+        guiTaoNhuCau("""
+                {"loaiBds":"NHA_O","viTri":"TRUNG_TAM","dienTichMin":60,"dienTichMax":90,
+                 "giaMin":3000000000,"giaMax":1000000000000000}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()", is(1)))
+                .andExpect(jsonPath("$.errors[0].field", is("giaMax")))
+                .andExpect(jsonPath("$.errors[0].message", is("Giá tối đa không quá 15 chữ số")));
+    }
+
+    @Test
+    void shouldReturnFieldErrorWhenGiaMinMuoiSauChuSo() throws Exception {
+        guiTaoNhuCau("""
+                {"loaiBds":"NHA_O","viTri":"TRUNG_TAM","dienTichMin":60,"dienTichMax":90,
+                 "giaMin":1000000000000000,"giaMax":1000000000000000}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("giaMin")))
+                .andExpect(jsonPath("$.errors[*].message", hasItem("Giá tối thiểu không quá 15 chữ số")));
     }
 
     private ResultActions guiTaoNhuCau(String body) throws Exception {

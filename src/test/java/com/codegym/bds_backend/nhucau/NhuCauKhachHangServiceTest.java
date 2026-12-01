@@ -1,6 +1,8 @@
 package com.codegym.bds_backend.nhucau;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +26,7 @@ import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauRequest;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -283,6 +286,7 @@ class NhuCauKhachHangServiceTest {
 
     @Test
     void shouldCreateNhuCauDaDuyetWhenNhanVienTaoChoKhach() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
         when(khachHangRepository.findById(206L)).thenReturn(Optional.of(khachHang));
         giaLapLuuNhuCau();
 
@@ -296,6 +300,7 @@ class NhuCauKhachHangServiceTest {
 
     @Test
     void shouldThrowNotFoundWhenTaoNhuCauChoKhachKhongTonTai() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
         when(khachHangRepository.findById(999L)).thenReturn(Optional.empty());
 
         NotFoundException loi = assertThrows(NotFoundException.class,
@@ -372,5 +377,56 @@ class NhuCauKhachHangServiceTest {
                 () -> nhuCauKhachHangService.resubmitNhuCau(2L, 999L, nhuCauRequest()));
 
         assertEquals("Không tìm thấy nhu cầu", loi.getMessage());
+    }
+
+    @Test
+    void shouldBatLaKhMuaWhenNhanVienTaoNhuCauChoKhachChiBan() {
+        khachHang.setLaKhBan(true);
+        khachHang.setLaKhMua(false);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
+        when(khachHangRepository.findById(206L)).thenReturn(Optional.of(khachHang));
+        giaLapLuuNhuCau();
+
+        nhuCauKhachHangService.createNhuCauChoKhachHang(1L, 206L, nhuCauRequest());
+
+        assertTrue(khachHang.isLaKhMua());
+        assertTrue(khachHang.isLaKhBan());
+    }
+
+    @Test
+    void shouldBatLaKhMuaWhenKhachChiBanTaoNhuCauChoMinh() {
+        khachHang.setLaKhBan(true);
+        khachHang.setLaKhMua(false);
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        giaLapLuuNhuCau();
+
+        nhuCauKhachHangService.createNhuCauCuaToi(2L, nhuCauRequest());
+
+        assertTrue(khachHang.isLaKhMua());
+    }
+
+    @Test
+    void shouldChanWhenNhanVienDaXoaMemTaoNhuCauChoKhach() {
+        TaiKhoan taiKhoanDaXoa = taiKhoanNhanVien();
+        taiKhoanDaXoa.getNhanVien().setDeletedAt(LocalDateTime.now());
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanDaXoa));
+
+        assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.createNhuCauChoKhachHang(1L, 206L, nhuCauRequest()));
+
+        verify(khachHangRepository, never()).findById(any());
+        verify(nhuCauRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenTaiKhoanKhachGoiTaoNhuCauChoKhach() {
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.createNhuCauChoKhachHang(2L, 206L, nhuCauRequest()));
+
+        assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+        assertFalse(khachHang.isLaKhMua());
+        verify(nhuCauRepository, never()).saveAndFlush(any());
     }
 }

@@ -29,6 +29,7 @@ public class NhuCauKhachHangService {
     private static final int SIZE_MAC_DINH = 10;
     private static final int SIZE_TOI_DA = 50;
     private static final String MSG_CHI_DANH_CHO_KHACH = "Chức năng này chỉ dành cho khách hàng";
+    private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
 
     private final NhuCauRepository nhuCauRepository;
     private final KhachHangRepository khachHangRepository;
@@ -62,6 +63,10 @@ public class NhuCauKhachHangService {
     @Transactional
     public NhuCauKhachHangResponse createNhuCauChoKhachHang(
             Long taiKhoanId, Long khachHangId, NhuCauRequest request) {
+        TaiKhoan taiKhoan = findTaiKhoanHopLe(taiKhoanId);
+        if (taiKhoan.getNhanVien() == null) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHI_DANH_CHO_NHAN_VIEN);
+        }
         KhachHang khachHang = khachHangRepository
                 .findById(khachHangId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
@@ -97,6 +102,9 @@ public class NhuCauKhachHangService {
     }
 
     private NhuCau saveNhuCauMoi(KhachHang khachHang, NhuCauRequest request, TrangThaiNhuCau trangThai) {
+        if (!khachHang.isLaKhMua()) {
+            khachHang.setLaKhMua(true);
+        }
         NhuCau nhuCau = new NhuCau();
         nhuCau.setKhachHang(khachHang);
         ganThongTin(nhuCau, request);
