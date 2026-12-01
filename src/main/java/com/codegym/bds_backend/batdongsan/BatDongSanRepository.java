@@ -1,5 +1,6 @@
 package com.codegym.bds_backend.batdongsan;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +15,10 @@ public interface BatDongSanRepository
     @Override
     @EntityGraph(attributePaths = "khachHang")
     Page<BatDongSan> findAll(Specification<BatDongSan> spec, Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = "khachHang")
+    List<BatDongSan> findAll(Specification<BatDongSan> spec);
 
     Page<BatDongSan> findAllByOrderByNgayDangDescIdDesc(Pageable pageable);
 
