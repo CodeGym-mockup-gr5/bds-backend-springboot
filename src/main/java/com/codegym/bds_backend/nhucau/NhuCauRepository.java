@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.nhucau;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +27,11 @@ public interface NhuCauRepository extends JpaRepository<NhuCau, Long>, JpaSpecif
     @Query("select new com.codegym.bds_backend.nhucau.SoLuongTheoTrangThai(n.trangThai, count(n)) "
             + "from NhuCau n group by n.trangThai")
     List<SoLuongTheoTrangThai> countNhuCauGroupByTrangThai();
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE NhuCau n SET n.deletedAt = :deletedAt "
+            + "WHERE n.khachHang.id = :khachHangId AND n.deletedAt IS NULL")
+    int softDeleteByKhachHangId(
+            @Param("khachHangId") Long khachHangId,
+            @Param("deletedAt") LocalDateTime deletedAt);
 }
