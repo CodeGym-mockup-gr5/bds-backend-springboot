@@ -35,7 +35,7 @@ public class NhuCauKhachHangService {
             Long taiKhoanId, Long khachHangId, NhuCauKhachHangFilter filter, int page, int size) {
         TaiKhoan taiKhoan = findTaiKhoanHopLe(taiKhoanId);
         kiemTraQuyenXemNhuCau(taiKhoan, khachHangId);
-        return searchNhuCau(khachHangId, filter, page, size);
+        return searchNhuCau(khachHangId, filter, trangThaiDuocXem(taiKhoan), page, size);
     }
 
     public PageResponse<NhuCauKhachHangResponse> findNhuCauCuaToi(
@@ -45,7 +45,7 @@ public class NhuCauKhachHangService {
         if (khachHang == null) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Chức năng này chỉ dành cho khách hàng");
         }
-        return searchNhuCau(khachHang.getId(), filter, page, size);
+        return searchNhuCau(khachHang.getId(), filter, null, page, size);
     }
 
     private TaiKhoan findTaiKhoanHopLe(Long taiKhoanId) {
@@ -65,15 +65,20 @@ public class NhuCauKhachHangService {
         }
     }
 
+    private static TrangThaiNhuCau trangThaiDuocXem(TaiKhoan taiKhoan) {
+        boolean laNhanVienThuong = taiKhoan.getNhanVien() != null && !taiKhoan.getNhanVien().isLaAdmin();
+        return laNhanVienThuong ? TrangThaiNhuCau.DA_DUYET : null;
+    }
+
     private PageResponse<NhuCauKhachHangResponse> searchNhuCau(
-            Long khachHangId, NhuCauKhachHangFilter filter, int page, int size) {
+            Long khachHangId, NhuCauKhachHangFilter filter, TrangThaiNhuCau trangThai, int page, int size) {
         KhachHang khachHang = khachHangRepository
                 .findById(khachHangId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0), chuanHoaSize(size), Sort.by(Sort.Direction.DESC, "id"));
         Page<NhuCau> ketQua = nhuCauRepository.findAll(
-                NhuCauSpecification.timNhuCauCuaKhachHang(khachHangId, filter), pageable);
+                NhuCauSpecification.timNhuCauCuaKhachHang(khachHangId, filter, trangThai), pageable);
         log.info("Tìm thấy {} nhu cầu của khách hàng id={}", ketQua.getTotalElements(), khachHangId);
         return PageResponse.of(ketQua.map(nhuCau -> NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang)));
     }

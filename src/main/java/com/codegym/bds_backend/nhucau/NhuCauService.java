@@ -1,0 +1,95 @@
+package com.codegym.bds_backend.nhucau;
+
+import com.codegym.bds_backend.auth.TaiKhoan;
+import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.common.exception.BusinessException;
+import com.codegym.bds_backend.common.exception.NotFoundException;
+import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.nhucau.dto.NhuCauFilter;
+import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
+import com.codegym.bds_backend.nhucau.dto.ThongKeTrangThaiNhuCauResponse;
+import java.util.EnumMap;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class NhuCauService {
+    private static final int SIZE_MAC_DINH = 10;
+    private static final int SIZE_TOI_DA = 50;
+    private static final String MSG_KHONG_TIM_THAY = "Không tìm thấy nhu cầu";
+    private static final String MSG_KHONG_CHO_DUYET = "Nhu cầu không ở trạng thái chờ duyệt";
+
+    private final NhuCauRepository nhuCauRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
+
+    @Transactional(readOnly = true)
+    public PageResponse<NhuCauResponse> findNhuCau(Long taiKhoanId, NhuCauFilter filter, int page, int size) {
+        NhuCauFilter filterHieuLuc = laAdmin(taiKhoanId) ? filter : filter.withTrangThai(TrangThaiNhuCau.DA_DUYET);
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0), chuanHoaSize(size), Sort.by(Sort.Direction.DESC, "id"));
+        return PageResponse.of(nhuCauRepository
+                .findAll(NhuCauSpecification.timNhuCau(filterHieuLuc), pageable)
+                .map(NhuCauResponse::fromEntity));
+    }
+
+    @Transactional(readOnly = true)
+    public ThongKeTrangThaiNhuCauResponse countNhuCauTheoTrangThai() {
+        Map<TrangThaiNhuCau, Long> soLuong = new EnumMap<>(TrangThaiNhuCau.class);
+        nhuCauRepository.countNhuCauGroupByTrangThai()
+                .forEach(dong -> soLuong.put(dong.trangThai(), dong.soLuong()));
+        long choDuyet = soLuong.getOrDefault(TrangThaiNhuCau.CHO_DUYET, 0L);
+        long daDuyet = soLuong.getOrDefault(TrangThaiNhuCau.DA_DUYET, 0L);
+        long tuChoi = soLuong.getOrDefault(TrangThaiNhuCau.TU_CHOI, 0L);
+        return new ThongKeTrangThaiNhuCauResponse(choDuyet + daDuyet + tuChoi, choDuyet, daDuyet, tuChoi);
+    }
+
+    @Transactional
+    public NhuCauResponse approveNhuCau(Long id, Long adminId) {
+        NhuCau nhuCau = findNhuCauChoDuyet(id);
+        nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
+        nhuCau.setLyDoTuChoi(null);
+        log.info("Admin tài khoản id={} duyệt nhu cầu {}", adminId, nhuCau.getMaNc());
+        return NhuCauResponse.fromEntity(nhuCau);
+    }
+
+    @Transactional
+    public NhuCauResponse rejectNhuCau(Long id, String lyDo, Long adminId) {
+        NhuCau nhuCau = findNhuCauChoDuyet(id);
+        nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
+        nhuCau.setLyDoTuChoi(lyDo.trim());
+        log.info("Admin tài khoản id={} từ chối nhu cầu {}", adminId, nhuCau.getMaNc());
+        return NhuCauResponse.fromEntity(nhuCau);
+    }
+
+    private NhuCau findNhuCauChoDuyet(Long id) {
+        NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        if (nhuCau.getTrangThai() != TrangThaiNhuCau.CHO_DUYET) {
+            throw new BusinessException(MSG_KHONG_CHO_DUYET);
+        }
+        return nhuCau;
+    }
+
+    private boolean laAdmin(Long taiKhoanId) {
+        TaiKhoan taiKhoan = taiKhoanRepository
+                .findWithChuSoHuuById(taiKhoanId)
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản"));
+        return taiKhoan.getNhanVien() != null && taiKhoan.getNhanVien().isLaAdmin();
+    }
+
+    private static int chuanHoaSize(int size) {
+        if (size <= 0) {
+            return SIZE_MAC_DINH;
+        }
+        return Math.min(size, SIZE_TOI_DA);
+    }
+}

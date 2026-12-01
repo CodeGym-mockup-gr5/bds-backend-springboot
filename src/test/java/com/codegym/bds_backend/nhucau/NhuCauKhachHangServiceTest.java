@@ -3,6 +3,8 @@ package com.codegym.bds_backend.nhucau;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -208,5 +211,32 @@ class NhuCauKhachHangServiceTest {
                 () -> nhuCauKhachHangService.findNhuCauCuaToi(1L, KHONG_LOC, 0, 10));
 
         assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+    }
+
+    @Test
+    void shouldOnlyReturnDaDuyetWhenNhanVienThuongXemNhuCauCuaKhachHang() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
+        when(khachHangRepository.findById(206L)).thenReturn(Optional.of(khachHang));
+        giaLapKetQuaTimKiem();
+
+        try (MockedStatic<NhuCauSpecification> spec = mockStatic(NhuCauSpecification.class, CALLS_REAL_METHODS)) {
+            nhuCauKhachHangService.findNhuCauCuaKhachHang(1L, 206L, KHONG_LOC, 0, 10);
+
+            spec.verify(() -> NhuCauSpecification.timNhuCauCuaKhachHang(
+                    206L, KHONG_LOC, TrangThaiNhuCau.DA_DUYET));
+        }
+    }
+
+    @Test
+    void shouldReturnMoiTrangThaiWhenKhachXemCuaMinh() {
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(khachHangRepository.findById(206L)).thenReturn(Optional.of(khachHang));
+        giaLapKetQuaTimKiem();
+
+        try (MockedStatic<NhuCauSpecification> spec = mockStatic(NhuCauSpecification.class, CALLS_REAL_METHODS)) {
+            nhuCauKhachHangService.findNhuCauCuaKhachHang(2L, 206L, KHONG_LOC, 0, 10);
+
+            spec.verify(() -> NhuCauSpecification.timNhuCauCuaKhachHang(206L, KHONG_LOC, null));
+        }
     }
 }
