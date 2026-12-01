@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,24 +23,22 @@ public class BatDongSanKhachHangController {
     private final BatDongSanKhachHangService batDongSanKhachHangService;
 
     @GetMapping("/{id}/bat-dong-san")
-    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN', 'KHACH_HANG')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     @Operation(
             summary = "Xem danh sách bất động sản của một khách hàng, mới nhất trước",
-            description = "Admin và nhân viên xem được bất động sản của mọi khách hàng; "
-                    + "khách hàng chỉ xem của chính mình. Hỗ trợ lọc theo tình trạng "
-                    + "(CO_SAN, DA_BAN), tìm kiếm theo mã BĐS hoặc địa chỉ của khách hàng đó.")
+            description = "Chỉ Admin và nhân viên được phép truy cập. Hỗ trợ lọc theo tình trạng "
+                    + "(CO_SAN, DA_BAN), tìm kiếm theo tuKhoa (mã BĐS hoặc địa chỉ trong phạm vi "
+                    + "khách hàng đó), phân trang và sắp xếp.")
     public ApiResponse<BatDongSanKhachHangPageResponse> getBatDongSanCuaKhachHang(
             @Parameter(description = "Id khách hàng", example = "201") @PathVariable Long id,
             @RequestParam(required = false) TinhTrangBds tinhTrang,
             @RequestParam(required = false) String tuKhoa,
-            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String sort,
             @AuthenticationPrincipal JwtPrincipal principal) {
         Long taiKhoanId = principal != null ? principal.userId() : null;
-        String keyword = StringUtils.hasText(tuKhoa) ? tuKhoa : q;
         return ApiResponse.ok(batDongSanKhachHangService.findBatDongSanCuaKhachHang(
-                taiKhoanId, id, tinhTrang, keyword, page, size, sort));
+                taiKhoanId, id, tinhTrang, tuKhoa, page, size, sort));
     }
 }

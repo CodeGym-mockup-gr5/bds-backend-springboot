@@ -144,10 +144,10 @@ class BatDongSanKhachHangRepositoryIntegrationTest {
         assertEquals(0L, emptyCustomer.thongKe().tatCa());
         assertTrue(emptyCustomer.danhSachBatDongSan().content().isEmpty());
 
-        BatDongSanKhachHangPageResponse selfView = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
-                khMinhTaiKhoanId, khMinhId, null, null, 0, 10, null);
-        assertEquals("KH9912", selfView.khachHang().maKh());
-        assertEquals(3L, selfView.thongKe().tatCa());
+        BusinessException selfCustomer = assertThrows(BusinessException.class,
+                () -> batDongSanKhachHangService.findBatDongSanCuaKhachHang(
+                        khMinhTaiKhoanId, khMinhId, null, null, 0, 10, null));
+        assertEquals(HttpStatus.FORBIDDEN, selfCustomer.getStatus());
 
         BusinessException otherCustomer = assertThrows(BusinessException.class,
                 () -> batDongSanKhachHangService.findBatDongSanCuaKhachHang(

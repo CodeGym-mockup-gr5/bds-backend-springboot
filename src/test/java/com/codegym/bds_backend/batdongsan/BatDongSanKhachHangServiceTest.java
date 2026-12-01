@@ -111,35 +111,21 @@ class BatDongSanKhachHangServiceTest {
     }
 
     @Test
-    void shouldAllowCustomerOwnerToViewOwnProperties() {
-        KhachHang kh = taoKhachHang(CUSTOMER_12_ID, "KH012", "Nguyễn Văn Minh", "0905123456", null);
-        when(taiKhoanRepository.findWithChuSoHuuById(CUSTOMER_12_ACCOUNT_ID))
-                .thenReturn(Optional.of(taoTaiKhoanKhachHang(CUSTOMER_12_ACCOUNT_ID, kh, false)));
-        when(khachHangRepository.findById(CUSTOMER_12_ID)).thenReturn(Optional.of(kh));
-        when(batDongSanKhachHangRepository.countByKhachHangIdGroupByTinhTrang(CUSTOMER_12_ID))
-                .thenReturn(List.of(new SoLuongBdsTheoTinhTrang(TinhTrangBds.CO_SAN, 1L)));
-        when(batDongSanKhachHangRepository.findAll(
-                ArgumentMatchers.<Specification<BatDongSan>>any(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
-
-        BatDongSanKhachHangPageResponse result = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
-                CUSTOMER_12_ACCOUNT_ID, CUSTOMER_12_ID, null, null, 0, 10, null);
-
-        assertEquals("KH012", result.khachHang().maKh());
-        assertEquals(1L, result.thongKe().coSan());
-    }
-
-    @Test
-    void shouldThrowForbiddenWhenCustomerViewsAnotherCustomer() {
+    void shouldThrowForbiddenWhenKhachHangViewsOwnOrAnotherCustomer() {
         KhachHang kh12 = taoKhachHang(CUSTOMER_12_ID, "KH012", "Nguyễn Văn Minh", "0905123456", null);
         when(taiKhoanRepository.findWithChuSoHuuById(CUSTOMER_12_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanKhachHang(CUSTOMER_12_ACCOUNT_ID, kh12, false)));
 
-        BusinessException error = assertThrows(BusinessException.class,
+        BusinessException ownError = assertThrows(BusinessException.class,
+                () -> batDongSanKhachHangService.findBatDongSanCuaKhachHang(
+                        CUSTOMER_12_ACCOUNT_ID, CUSTOMER_12_ID, null, null, 0, 10, null));
+        assertEquals(HttpStatus.FORBIDDEN, ownError.getStatus());
+
+        BusinessException otherError = assertThrows(BusinessException.class,
                 () -> batDongSanKhachHangService.findBatDongSanCuaKhachHang(
                         CUSTOMER_12_ACCOUNT_ID, 99L, null, null, 0, 10, null));
+        assertEquals(HttpStatus.FORBIDDEN, otherError.getStatus());
 
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         verify(khachHangRepository, never()).findById(any());
     }
 

@@ -54,7 +54,7 @@ public class BatDongSanKhachHangService {
             int page,
             int size,
             String sort) {
-        kiemTraTaiKhoanHopLeVaQuyenXem(taiKhoanId, khachHangId);
+        kiemTraTaiKhoanNhanVienConHieuLuc(taiKhoanId);
         Pageable pageable = taoPageable(page, size, sort);
 
         KhachHang khachHang = khachHangRepository.findById(khachHangId)
@@ -76,7 +76,7 @@ public class BatDongSanKhachHangService {
                 PageResponse.of(danhSachPage));
     }
 
-    private void kiemTraTaiKhoanHopLeVaQuyenXem(Long taiKhoanId, Long khachHangId) {
+    private void kiemTraTaiKhoanNhanVienConHieuLuc(Long taiKhoanId) {
         if (taiKhoanId == null) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
@@ -88,18 +88,10 @@ public class BatDongSanKhachHangService {
         if (taiKhoan.isBiKhoa()) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa");
         }
-        if (taiKhoan.getNhanVien() != null) {
-            return;
-        }
-        KhachHang khachHangDangNhap = taiKhoan.getKhachHang();
-        if (khachHangDangNhap != null && khachHangDangNhap.getId().equals(khachHangId)) {
-            return;
-        }
-        if (khachHangDangNhap != null) {
+        if (taiKhoan.getNhanVien() == null) {
             throw new BusinessException(
-                    HttpStatus.FORBIDDEN, "Bạn chỉ được xem bất động sản của chính mình");
+                    HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
         }
-        throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
     }
 
     private ThongKeBdsKhachHangResponse tinhThongKeBdsKhachHang(Long khachHangId) {

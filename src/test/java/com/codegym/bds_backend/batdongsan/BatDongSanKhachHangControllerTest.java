@@ -95,7 +95,7 @@ class BatDongSanKhachHangControllerTest {
     }
 
     @Test
-    void shouldSupportFallbackQueryParamQWhenNhanVienRequests() throws Exception {
+    void shouldAllowNhanVienToSearchWithTuKhoa() throws Exception {
         BatDongSanKhachHangPageResponse response = new BatDongSanKhachHangPageResponse(
                 new KhachHangBdsSummaryResponse(12L, "KH012", "Nguyễn Văn Minh"),
                 new ThongKeBdsKhachHangResponse(5L, 3L, 2L),
@@ -105,7 +105,7 @@ class BatDongSanKhachHangControllerTest {
                 .thenReturn(response);
 
         mockMvc.perform(get(URL, 12L)
-                        .param("q", "Hải Châu")
+                        .param("tuKhoa", "Hải Châu")
                         .with(user("ROLE_NHAN_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
@@ -124,17 +124,26 @@ class BatDongSanKhachHangControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenWhenCustomerViewsAnotherCustomer() throws Exception {
-        when(batDongSanKhachHangService.findBatDongSanCuaKhachHang(
-                1L, 99L, null, null, 0, 10, null))
-                .thenThrow(new BusinessException(
-                        HttpStatus.FORBIDDEN, "Bạn chỉ được xem bất động sản của chính mình"));
-
-        mockMvc.perform(get(URL, 99L).with(user("ROLE_KHACH_HANG")))
+    void shouldReturnForbiddenWhenKhachHangRequests() throws Exception {
+        mockMvc.perform(get(URL, 12L).with(user("ROLE_KHACH_HANG")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.success", is(false)))
-                .andExpect(jsonPath(
-                        "$.message", is("Bạn chỉ được xem bất động sản của chính mình")));
+                .andExpect(jsonPath("$.success", is(false)));
+
+        verify(batDongSanKhachHangService, never())
+                .findBatDongSanCuaKhachHang(
+                        any(), any(), any(), any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenServiceRejectsInactiveAccount() throws Exception {
+        when(batDongSanKhachHangService.findBatDongSanCuaKhachHang(
+                1L, 12L, null, null, 0, 10, null))
+                .thenThrow(new BusinessException(
+                        HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại hoặc không còn hiệu lực"));
+
+        mockMvc.perform(get(URL, 12L).with(user("ROLE_ADMIN")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success", is(false)));
     }
 
     @Test
