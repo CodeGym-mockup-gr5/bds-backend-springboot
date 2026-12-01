@@ -7,9 +7,11 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.codegym.bds_backend.auth.CurrentUser;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
+import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,11 +32,18 @@ class GiaoDichServiceTest {
     @Mock
     private GiaoDichRepository giaoDichRepository;
 
+    @Mock
+    private CurrentUser currentUser;
+
+    @Mock
+    private NhanVienRepository nhanVienRepository;
+
     private GiaoDichService giaoDichService;
 
     @BeforeEach
     void setUp() {
-        giaoDichService = new GiaoDichService(giaoDichRepository, new GiaoDichMapper());
+        giaoDichService = new GiaoDichService(
+                giaoDichRepository, new GiaoDichMapper(), currentUser, nhanVienRepository);
     }
 
     @Test

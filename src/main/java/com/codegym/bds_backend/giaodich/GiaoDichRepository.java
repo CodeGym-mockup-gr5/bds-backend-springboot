@@ -1,5 +1,6 @@
 package com.codegym.bds_backend.giaodich;
 
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -55,4 +56,23 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
                OR LOWER(bds.maBds) LIKE :pattern ESCAPE '!'
             """)
     Page<GiaoDichListRow> searchList(@Param("pattern") String pattern, Pageable pageable);
+
+    /** Transaction detail in one query, with LEFT JOINs for the same reason as {@link #searchList}. */
+    @Query("""
+            SELECT new com.codegym.bds_backend.giaodich.GiaoDichDetailRow(
+                gd.id, gd.maGd, gd.moTa,
+                nv.id, nv.maNv, nv.hoTen,
+                km.id, km.maKh, km.hoTen,
+                kb.id, kb.maKh, kb.hoTen,
+                gd.soTien, gd.ngayGd, gd.tyLeHoaHong, gd.tinhTrang,
+                bds.id, bds.maBds, bds.loaiBds, bds.diaChi, bds.viTri, bds.huong,
+                bds.dienTich, bds.ghiChu, bds.tinhTrang)
+            FROM GiaoDich gd
+            LEFT JOIN gd.nhanVien nv
+            LEFT JOIN gd.khMua km
+            LEFT JOIN gd.khBan kb
+            LEFT JOIN gd.batDongSan bds
+            WHERE gd.id = :id
+            """)
+    Optional<GiaoDichDetailRow> findDetailById(@Param("id") Long id);
 }
