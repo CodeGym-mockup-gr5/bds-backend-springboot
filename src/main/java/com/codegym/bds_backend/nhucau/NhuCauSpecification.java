@@ -11,6 +11,8 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 public final class NhuCauSpecification {
+    private static final char KY_TU_THOAT = '\\';
+
     private NhuCauSpecification() {
     }
 
@@ -28,12 +30,19 @@ public final class NhuCauSpecification {
         themDieuKienTrangThai(dieuKien, filter.trangThai());
         themDieuKienChung(dieuKien, filter.loaiBds(), filter.viTri(), filter.dienTich());
         if (filter.q() != null) {
-            String mau = "%" + filter.q().toUpperCase(Locale.ROOT) + "%";
+            String mau = "%" + escapeLike(filter.q().toUpperCase(Locale.ROOT)) + "%";
             dieuKien.add((root, query, cb) -> cb.or(
-                    cb.like(cb.upper(root.get("maNc")), mau),
-                    cb.like(cb.upper(root.get("khachHang").get("maKh")), mau)));
+                    cb.like(cb.upper(root.get("maNc")), mau, KY_TU_THOAT),
+                    cb.like(cb.upper(root.get("khachHang").get("maKh")), mau, KY_TU_THOAT)));
         }
         return Specification.allOf(dieuKien);
+    }
+
+    static String escapeLike(String giaTri) {
+        return giaTri
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private static void themDieuKienTrangThai(List<Specification<NhuCau>> dieuKien, TrangThaiNhuCau trangThai) {

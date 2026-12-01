@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.codegym.bds_backend.auth.TaiKhoan;
@@ -81,7 +82,7 @@ class NhuCauServiceTest {
 
     @Test
     void shouldApproveNhuCauWhenChoDuyet() {
-        when(nhuCauRepository.findWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
 
         NhuCauResponse ketQua = nhuCauService.approveNhuCau(501L, ADMIN_ID);
 
@@ -91,11 +92,12 @@ class NhuCauServiceTest {
         assertEquals("KH203", ketQua.maKh());
         assertEquals("Trần Thị Bình", ketQua.tenKhachHang());
         assertNull(ketQua.lyDoTuChoi());
+        verify(nhuCauRepository).findForUpdateWithKhachHangById(501L);
     }
 
     @Test
     void shouldRejectNhuCauAndTrimLyDo() {
-        when(nhuCauRepository.findWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
 
         NhuCauResponse ketQua = nhuCauService.rejectNhuCau(501L, "   Thông tin không rõ ràng  ", ADMIN_ID);
 
@@ -103,12 +105,13 @@ class NhuCauServiceTest {
         assertEquals("Thông tin không rõ ràng", nhuCau.getLyDoTuChoi());
         assertEquals(TrangThaiNhuCau.TU_CHOI, ketQua.trangThai());
         assertEquals("Thông tin không rõ ràng", ketQua.lyDoTuChoi());
+        verify(nhuCauRepository).findForUpdateWithKhachHangById(501L);
     }
 
     @Test
     void shouldThrowConflictWhenApproveNhuCauKhongChoDuyet() {
         nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
-        when(nhuCauRepository.findWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
 
         BusinessException loi = assertThrows(BusinessException.class,
                 () -> nhuCauService.approveNhuCau(501L, ADMIN_ID));
@@ -121,7 +124,7 @@ class NhuCauServiceTest {
     @Test
     void shouldThrowConflictWhenRejectNhuCauDaDuyet() {
         nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
-        when(nhuCauRepository.findWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
 
         BusinessException loi = assertThrows(BusinessException.class,
                 () -> nhuCauService.rejectNhuCau(501L, "Lý do", ADMIN_ID));
@@ -132,7 +135,7 @@ class NhuCauServiceTest {
 
     @Test
     void shouldThrowNotFoundWhenNhuCauKhongTonTai() {
-        when(nhuCauRepository.findWithKhachHangById(999L)).thenReturn(Optional.empty());
+        when(nhuCauRepository.findForUpdateWithKhachHangById(999L)).thenReturn(Optional.empty());
 
         NotFoundException loiDuyet = assertThrows(NotFoundException.class,
                 () -> nhuCauService.approveNhuCau(999L, ADMIN_ID));
@@ -179,12 +182,23 @@ class NhuCauServiceTest {
 
     @Test
     void shouldCountNhuCauTheoTrangThai() {
-        when(nhuCauRepository.countByTrangThai(TrangThaiNhuCau.CHO_DUYET)).thenReturn(2L);
-        when(nhuCauRepository.countByTrangThai(TrangThaiNhuCau.DA_DUYET)).thenReturn(5L);
-        when(nhuCauRepository.countByTrangThai(TrangThaiNhuCau.TU_CHOI)).thenReturn(1L);
+        when(nhuCauRepository.countNhuCauGroupByTrangThai()).thenReturn(List.of(
+                new SoLuongTheoTrangThai(TrangThaiNhuCau.CHO_DUYET, 2L),
+                new SoLuongTheoTrangThai(TrangThaiNhuCau.DA_DUYET, 5L),
+                new SoLuongTheoTrangThai(TrangThaiNhuCau.TU_CHOI, 1L)));
 
         ThongKeTrangThaiNhuCauResponse ketQua = nhuCauService.countNhuCauTheoTrangThai();
 
         assertEquals(new ThongKeTrangThaiNhuCauResponse(8L, 2L, 5L, 1L), ketQua);
+    }
+
+    @Test
+    void shouldReturnZeroWhenTrangThaiKhongCoNhuCau() {
+        when(nhuCauRepository.countNhuCauGroupByTrangThai())
+                .thenReturn(List.of(new SoLuongTheoTrangThai(TrangThaiNhuCau.DA_DUYET, 9L)));
+
+        ThongKeTrangThaiNhuCauResponse ketQua = nhuCauService.countNhuCauTheoTrangThai();
+
+        assertEquals(new ThongKeTrangThaiNhuCauResponse(9L, 0L, 9L, 0L), ketQua);
     }
 }

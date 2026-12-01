@@ -8,6 +8,8 @@ import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
 import com.codegym.bds_backend.nhucau.dto.ThongKeTrangThaiNhuCauResponse;
+import java.util.EnumMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -40,9 +42,12 @@ public class NhuCauService {
 
     @Transactional(readOnly = true)
     public ThongKeTrangThaiNhuCauResponse countNhuCauTheoTrangThai() {
-        long choDuyet = nhuCauRepository.countByTrangThai(TrangThaiNhuCau.CHO_DUYET);
-        long daDuyet = nhuCauRepository.countByTrangThai(TrangThaiNhuCau.DA_DUYET);
-        long tuChoi = nhuCauRepository.countByTrangThai(TrangThaiNhuCau.TU_CHOI);
+        Map<TrangThaiNhuCau, Long> soLuong = new EnumMap<>(TrangThaiNhuCau.class);
+        nhuCauRepository.countNhuCauGroupByTrangThai()
+                .forEach(dong -> soLuong.put(dong.trangThai(), dong.soLuong()));
+        long choDuyet = soLuong.getOrDefault(TrangThaiNhuCau.CHO_DUYET, 0L);
+        long daDuyet = soLuong.getOrDefault(TrangThaiNhuCau.DA_DUYET, 0L);
+        long tuChoi = soLuong.getOrDefault(TrangThaiNhuCau.TU_CHOI, 0L);
         return new ThongKeTrangThaiNhuCauResponse(choDuyet + daDuyet + tuChoi, choDuyet, daDuyet, tuChoi);
     }
 
@@ -65,7 +70,7 @@ public class NhuCauService {
     }
 
     private NhuCau findNhuCauChoDuyet(Long id) {
-        NhuCau nhuCau = nhuCauRepository.findWithKhachHangById(id)
+        NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(id)
                 .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
         if (nhuCau.getTrangThai() != TrangThaiNhuCau.CHO_DUYET) {
             throw new BusinessException(MSG_KHONG_CHO_DUYET);
