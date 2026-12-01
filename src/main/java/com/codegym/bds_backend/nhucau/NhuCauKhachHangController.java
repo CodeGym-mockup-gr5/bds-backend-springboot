@@ -30,6 +30,7 @@ public class NhuCauKhachHangController {
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN', 'KHACH_HANG')")
     @Operation(summary = "Xem danh sách nhu cầu của một khách hàng, mới nhất trước. "
             + "Nhân viên và Admin xem mọi khách, khách hàng chỉ xem của chính mình. "
+            + "Nhân viên chỉ nhận nhu cầu DA_DUYET, Admin và chính khách hàng nhận mọi trạng thái. "
             + "dienTich: chỉ lấy nhu cầu có khoảng diện tích chứa giá trị này")
     public ApiResponse<PageResponse<NhuCauKhachHangResponse>> findNhuCauCuaKhachHang(
             @PathVariable Long id,

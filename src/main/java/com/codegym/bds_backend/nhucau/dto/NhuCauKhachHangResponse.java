@@ -4,6 +4,7 @@ import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhucau.NhuCau;
+import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
 import java.math.BigDecimal;
 
 public record NhuCauKhachHangResponse(
@@ -17,7 +18,9 @@ public record NhuCauKhachHangResponse(
         BigDecimal dienTichMax,
         Long giaMin,
         Long giaMax,
-        String ghiChu) {
+        String ghiChu,
+        TrangThaiNhuCau trangThai,
+        String lyDoTuChoi) {
 
     public static NhuCauKhachHangResponse fromEntity(NhuCau nhuCau, KhachHang khachHang) {
         return new NhuCauKhachHangResponse(
@@ -31,6 +34,8 @@ public record NhuCauKhachHangResponse(
                 nhuCau.getDienTichMax(),
                 nhuCau.getGiaMin(),
                 nhuCau.getGiaMax(),
-                nhuCau.getGhiChu());
+                nhuCau.getGhiChu(),
+                nhuCau.getTrangThai(),
+                nhuCau.getLyDoTuChoi());
     }
 }

@@ -22,6 +22,10 @@ INSERT INTO nhu_cau (id, ma_nc, khach_hang_id, loai_bds, vi_tri, dien_tich_min, 
   (1502, 'NC1502', 203, 'DAT', 'NGOAI_O', 100, 150, 3000000000, 4000000000, 'Đường ô tô, sổ đỏ chính chủ'),
   (1503, 'NC1503', 203, 'NHA_O', 'NGOAI_O', 80, 120, 3500000000, 4500000000, 'Có sân để xe, yên tĩnh');
 
+INSERT INTO nhu_cau (id, ma_nc, khach_hang_id, loai_bds, vi_tri, dien_tich_min, dien_tich_max, gia_min, gia_max, ghi_chu, trang_thai) VALUES
+  (1504, 'NC1504', 203, 'DAT', 'TRUNG_TAM', 70, 100, 4000000000, 6000000000, 'Đất thổ cư, gần chợ', 'CHO_DUYET'),
+  (1505, 'NC1505', 203, 'NHA_O', 'TRUNG_TAM', 40, 60, 3000000000, 5000000000, 'Nhà hẻm xe hơi', 'CHO_DUYET');
+
 INSERT INTO thong_bao (ngay, ten_thong_bao, noi_dung, nguoi_tao_id) VALUES
   ('2026-11-03', 'Quy định mới về hồ sơ ký gửi', 'Từ ngày 05/11, mọi hồ sơ ký gửi bất động sản phải có bản sao giấy tờ pháp lý và ảnh chụp thực tế trước khi đăng tin.', 101),
   ('2026-11-06', 'Đào tạo kỹ năng tư vấn khách hàng', 'Phòng nhân sự tổ chức buổi đào tạo kỹ năng tư vấn vào 14:00 thứ Sáu 07/11 tại phòng họp tầng 3. Nhân viên kinh doanh bắt buộc tham dự.', 101),
