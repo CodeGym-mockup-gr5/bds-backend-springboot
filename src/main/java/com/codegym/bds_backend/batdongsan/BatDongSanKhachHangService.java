@@ -54,14 +54,13 @@ public class BatDongSanKhachHangService {
             int page,
             int size,
             String sort) {
-        TaiKhoan taiKhoan = kiemTraTaiKhoanHopLeVaQuyenXem(taiKhoanId, khachHangId);
+        kiemTraTaiKhoanHopLeVaQuyenXem(taiKhoanId, khachHangId);
         Pageable pageable = taoPageable(page, size, sort);
 
         KhachHang khachHang = khachHangRepository.findById(khachHangId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
 
-        boolean hienSoDienThoai = coQuyenXemSoDienThoai(taiKhoan, khachHangId);
-        KhachHangBdsSummaryResponse khachHangSummary = toKhachHangSummary(khachHang, hienSoDienThoai);
+        KhachHangBdsSummaryResponse khachHangSummary = toKhachHangSummary(khachHang);
         ThongKeBdsKhachHangResponse thongKe = tinhThongKeBdsKhachHang(khachHangId);
 
         Page<BatDongSanKhachHangItemResponse> danhSachPage = batDongSanKhachHangRepository
@@ -77,7 +76,7 @@ public class BatDongSanKhachHangService {
                 PageResponse.of(danhSachPage));
     }
 
-    private TaiKhoan kiemTraTaiKhoanHopLeVaQuyenXem(Long taiKhoanId, Long khachHangId) {
+    private void kiemTraTaiKhoanHopLeVaQuyenXem(Long taiKhoanId, Long khachHangId) {
         if (taiKhoanId == null) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
@@ -90,24 +89,17 @@ public class BatDongSanKhachHangService {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa");
         }
         if (taiKhoan.getNhanVien() != null) {
-            return taiKhoan;
+            return;
         }
         KhachHang khachHangDangNhap = taiKhoan.getKhachHang();
         if (khachHangDangNhap != null && khachHangDangNhap.getId().equals(khachHangId)) {
-            return taiKhoan;
+            return;
         }
         if (khachHangDangNhap != null) {
             throw new BusinessException(
                     HttpStatus.FORBIDDEN, "Bạn chỉ được xem bất động sản của chính mình");
         }
         throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
-    }
-
-    private static boolean coQuyenXemSoDienThoai(TaiKhoan taiKhoan, Long khachHangId) {
-        if (taiKhoan.getNhanVien() != null && taiKhoan.getNhanVien().isLaAdmin()) {
-            return true;
-        }
-        return taiKhoan.getKhachHang() != null && taiKhoan.getKhachHang().getId().equals(khachHangId);
     }
 
     private ThongKeBdsKhachHangResponse tinhThongKeBdsKhachHang(Long khachHangId) {
@@ -126,16 +118,14 @@ public class BatDongSanKhachHangService {
         return new ThongKeBdsKhachHangResponse(coSan + daBan, coSan, daBan);
     }
 
-    private static KhachHangBdsSummaryResponse toKhachHangSummary(
-            KhachHang khachHang, boolean hienSoDienThoai) {
+    private static KhachHangBdsSummaryResponse toKhachHangSummary(KhachHang khachHang) {
         String maKh = StringUtils.hasText(khachHang.getMaKh())
                 ? khachHang.getMaKh().trim()
                 : MaHienThi.format(MaHienThi.KHACH_HANG, khachHang.getId());
         return new KhachHangBdsSummaryResponse(
                 khachHang.getId(),
                 maKh,
-                khachHang.getHoTen(),
-                hienSoDienThoai ? khachHang.getSoDienThoai() : null);
+                khachHang.getHoTen());
     }
 
     private static BatDongSanKhachHangItemResponse toItemResponse(

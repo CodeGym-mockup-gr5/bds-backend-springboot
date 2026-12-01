@@ -1,7 +1,6 @@
 package com.codegym.bds_backend.batdongsan;
 
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
@@ -72,7 +71,7 @@ class BatDongSanKhachHangControllerTest {
                 "Gần trường học",
                 LocalDate.of(2026, 11, 15));
         BatDongSanKhachHangPageResponse response = new BatDongSanKhachHangPageResponse(
-                new KhachHangBdsSummaryResponse(12L, "KH012", "Nguyễn Văn Minh", "0905123456"),
+                new KhachHangBdsSummaryResponse(12L, "KH012", "Nguyễn Văn Minh"),
                 new ThongKeBdsKhachHangResponse(5L, 3L, 2L),
                 new PageResponse<>(List.of(item), 0, 10, 1L, 1));
         when(batDongSanKhachHangService.findBatDongSanCuaKhachHang(
@@ -86,7 +85,8 @@ class BatDongSanKhachHangControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.khachHang.maKh", is("KH012")))
-                .andExpect(jsonPath("$.data.khachHang.soDienThoai", is("0905123456")))
+                .andExpect(jsonPath("$.data.khachHang.hoTen", is("Nguyễn Văn Minh")))
+                .andExpect(jsonPath("$.data.khachHang.soDienThoai").doesNotExist())
                 .andExpect(jsonPath("$.data.thongKe.tatCa", is(5)))
                 .andExpect(jsonPath("$.data.thongKe.coSan", is(3)))
                 .andExpect(jsonPath("$.data.thongKe.daBan", is(2)))
@@ -97,7 +97,7 @@ class BatDongSanKhachHangControllerTest {
     @Test
     void shouldSupportFallbackQueryParamQWhenNhanVienRequests() throws Exception {
         BatDongSanKhachHangPageResponse response = new BatDongSanKhachHangPageResponse(
-                new KhachHangBdsSummaryResponse(12L, "KH012", "Nguyễn Văn Minh", null),
+                new KhachHangBdsSummaryResponse(12L, "KH012", "Nguyễn Văn Minh"),
                 new ThongKeBdsKhachHangResponse(5L, 3L, 2L),
                 new PageResponse<>(List.of(), 0, 10, 0L, 0));
         when(batDongSanKhachHangService.findBatDongSanCuaKhachHang(
@@ -109,7 +109,7 @@ class BatDongSanKhachHangControllerTest {
                         .with(user("ROLE_NHAN_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
-                .andExpect(jsonPath("$.data.khachHang.soDienThoai", nullValue()));
+                .andExpect(jsonPath("$.data.khachHang.soDienThoai").doesNotExist());
     }
 
     @Test

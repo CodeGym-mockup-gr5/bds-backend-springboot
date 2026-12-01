@@ -1,7 +1,6 @@
 package com.codegym.bds_backend.batdongsan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,7 +106,6 @@ class BatDongSanKhachHangRepositoryIntegrationTest {
 
         assertEquals("KH9912", result.khachHang().maKh());
         assertEquals("Nguyễn Văn Minh", result.khachHang().hoTen());
-        assertEquals("0988000201", result.khachHang().soDienThoai());
 
         assertEquals(3L, result.thongKe().tatCa());
         assertEquals(2L, result.thongKe().coSan());
@@ -142,13 +140,13 @@ class BatDongSanKhachHangRepositoryIntegrationTest {
     void shouldHandleEmptyCustomerAndEnforceAccessAndSoftDeleteRules() {
         BatDongSanKhachHangPageResponse emptyCustomer = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
                 staffTaiKhoanId, khKhongCoBdsId, null, null, 0, 10, null);
-        assertNull(emptyCustomer.khachHang().soDienThoai());
+        assertEquals("KH9914", emptyCustomer.khachHang().maKh());
         assertEquals(0L, emptyCustomer.thongKe().tatCa());
         assertTrue(emptyCustomer.danhSachBatDongSan().content().isEmpty());
 
         BatDongSanKhachHangPageResponse selfView = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
                 khMinhTaiKhoanId, khMinhId, null, null, 0, 10, null);
-        assertEquals("0988000201", selfView.khachHang().soDienThoai());
+        assertEquals("KH9912", selfView.khachHang().maKh());
         assertEquals(3L, selfView.thongKe().tatCa());
 
         BusinessException otherCustomer = assertThrows(BusinessException.class,

@@ -1,7 +1,6 @@
 package com.codegym.bds_backend.batdongsan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -56,7 +55,7 @@ class BatDongSanKhachHangServiceTest {
     private BatDongSanKhachHangService batDongSanKhachHangService;
 
     @Test
-    void shouldReturnSummaryCountsAndPhoneWhenAdminViewsCustomer() {
+    void shouldReturnSummaryAndCountsWithoutPhoneWhenAdminViewsCustomer() {
         KhachHang kh = taoKhachHang(CUSTOMER_12_ID, "KH012", "Nguyễn Văn Minh", "0905123456", null);
         BatDongSan bds = taoBds(45L, "BDS045", kh, TinhTrangBds.CO_SAN);
 
@@ -77,7 +76,6 @@ class BatDongSanKhachHangServiceTest {
         assertEquals(CUSTOMER_12_ID, result.khachHang().id());
         assertEquals("KH012", result.khachHang().maKh());
         assertEquals("Nguyễn Văn Minh", result.khachHang().hoTen());
-        assertEquals("0905123456", result.khachHang().soDienThoai());
 
         assertEquals(5L, result.thongKe().tatCa());
         assertEquals(3L, result.thongKe().coSan());
@@ -90,7 +88,7 @@ class BatDongSanKhachHangServiceTest {
     }
 
     @Test
-    void shouldHidePhoneWhenNonAdminStaffViewsCustomer() {
+    void shouldAllowNonAdminStaffToViewCustomerSummary() {
         KhachHang kh = taoKhachHang(CUSTOMER_12_ID, "KH012", "Nguyễn Văn Minh", "0905123456", null);
 
         when(taiKhoanRepository.findWithChuSoHuuById(STAFF_ACCOUNT_ID))
@@ -105,14 +103,15 @@ class BatDongSanKhachHangServiceTest {
         BatDongSanKhachHangPageResponse result = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
                 STAFF_ACCOUNT_ID, CUSTOMER_12_ID, null, null, 0, 10, null);
 
-        assertNull(result.khachHang().soDienThoai());
+        assertEquals("KH012", result.khachHang().maKh());
+        assertEquals("Nguyễn Văn Minh", result.khachHang().hoTen());
         assertEquals(0L, result.thongKe().tatCa());
         assertEquals(0L, result.thongKe().coSan());
         assertEquals(0L, result.thongKe().daBan());
     }
 
     @Test
-    void shouldAllowCustomerOwnerToViewOwnPropertiesWithPhone() {
+    void shouldAllowCustomerOwnerToViewOwnProperties() {
         KhachHang kh = taoKhachHang(CUSTOMER_12_ID, "KH012", "Nguyễn Văn Minh", "0905123456", null);
         when(taiKhoanRepository.findWithChuSoHuuById(CUSTOMER_12_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanKhachHang(CUSTOMER_12_ACCOUNT_ID, kh, false)));
@@ -126,7 +125,7 @@ class BatDongSanKhachHangServiceTest {
         BatDongSanKhachHangPageResponse result = batDongSanKhachHangService.findBatDongSanCuaKhachHang(
                 CUSTOMER_12_ACCOUNT_ID, CUSTOMER_12_ID, null, null, 0, 10, null);
 
-        assertEquals("0905123456", result.khachHang().soDienThoai());
+        assertEquals("KH012", result.khachHang().maKh());
         assertEquals(1L, result.thongKe().coSan());
     }
 

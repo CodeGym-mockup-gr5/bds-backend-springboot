@@ -28,8 +28,7 @@ public class BatDongSanKhachHangController {
     @Operation(
             summary = "Xem danh sách bất động sản của một khách hàng, mới nhất trước",
             description = "Admin và nhân viên xem được bất động sản của mọi khách hàng; "
-                    + "khách hàng chỉ xem của chính mình. Số điện thoại chủ sở hữu chỉ "
-                    + "hiển thị cho Admin và chính chủ sở hữu. Hỗ trợ lọc theo tình trạng "
+                    + "khách hàng chỉ xem của chính mình. Hỗ trợ lọc theo tình trạng "
                     + "(CO_SAN, DA_BAN), tìm kiếm theo mã BĐS hoặc địa chỉ của khách hàng đó.")
     public ApiResponse<BatDongSanKhachHangPageResponse> getBatDongSanCuaKhachHang(
             @Parameter(description = "Id khách hàng", example = "201") @PathVariable Long id,
