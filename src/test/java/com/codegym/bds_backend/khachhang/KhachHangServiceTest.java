@@ -14,12 +14,16 @@ import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
+import com.codegym.bds_backend.batdongsan.BatDongSanRepository;
+import com.codegym.bds_backend.batdongsan.TinhTrangBds;
 import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.giaodich.GiaoDichRepository;
+import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.dto.CreateKhachHangRequest;
 import com.codegym.bds_backend.khachhang.dto.KhachHangListItemResponse;
 import com.codegym.bds_backend.khachhang.dto.KhachHangResponse;
@@ -27,6 +31,7 @@ import com.codegym.bds_backend.khachhang.dto.LoaiKhachHang;
 import com.codegym.bds_backend.khachhang.dto.UpdateKhachHangRequest;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
+import com.codegym.bds_backend.nhucau.NhuCauRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -52,6 +57,12 @@ class KhachHangServiceTest {
     private TaiKhoanRepository taiKhoanRepository;
     @Mock
     private TaiKhoanService taiKhoanService;
+    @Mock
+    private GiaoDichRepository giaoDichRepository;
+    @Mock
+    private NhuCauRepository nhuCauRepository;
+    @Mock
+    private BatDongSanRepository batDongSanRepository;
 
     @InjectMocks
     private KhachHangService khachHangService;
@@ -312,14 +323,37 @@ class KhachHangServiceTest {
     }
 
     @Test
-    void shouldSoftDeleteKhachHangWhenExists() {
+    void shouldSoftDeleteKhachHangAndCascadeNhuCauAndCoSanBdsWhenNoActiveGiaoDich() {
         KhachHang kh = sampleKhachHang(12L);
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
         when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(giaoDichRepository.existsByKhachHangAndTinhTrang(12L, TinhTrangGiaoDich.DANG_XU_LY)).thenReturn(false);
 
         khachHangService.deleteKhachHang(12L, adminPrincipal());
 
         verify(khachHangRepository).delete(kh);
+        verify(nhuCauRepository).softDeleteByKhachHangId(eq(12L), any(LocalDateTime.class));
+        verify(batDongSanRepository).softDeleteByKhachHangIdAndTinhTrang(
+                eq(12L), eq(TinhTrangBds.CO_SAN), any(LocalDateTime.class));
+        verify(batDongSanRepository, never()).softDeleteByKhachHangIdAndTinhTrang(
+                eq(12L), eq(TinhTrangBds.DA_BAN), any(LocalDateTime.class));
+    }
+
+    @Test
+    void shouldThrowConflictWhenDeletingKhachHangWithDangXuLyGiaoDich() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(giaoDichRepository.existsByKhachHangAndTinhTrang(12L, TinhTrangGiaoDich.DANG_XU_LY)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.deleteKhachHang(12L, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("Khách hàng đang có giao dịch, không thể xóa", ex.getMessage());
+        verify(khachHangRepository, never()).delete(any());
+        verify(nhuCauRepository, never()).softDeleteByKhachHangId(any(), any());
+        verify(batDongSanRepository, never()).softDeleteByKhachHangIdAndTinhTrang(any(), any(), any());
     }
 
     @Test

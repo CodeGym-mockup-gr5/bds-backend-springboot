@@ -4,18 +4,24 @@ import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
+import com.codegym.bds_backend.batdongsan.BatDongSanRepository;
+import com.codegym.bds_backend.batdongsan.TinhTrangBds;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.MaHienThi;
+import com.codegym.bds_backend.giaodich.GiaoDichRepository;
+import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.dto.CreateKhachHangRequest;
 import com.codegym.bds_backend.khachhang.dto.KhachHangListItemResponse;
 import com.codegym.bds_backend.khachhang.dto.KhachHangResponse;
 import com.codegym.bds_backend.khachhang.dto.LoaiKhachHang;
 import com.codegym.bds_backend.khachhang.dto.UpdateKhachHangRequest;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
+import com.codegym.bds_backend.nhucau.NhuCauRepository;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -34,11 +40,15 @@ public class KhachHangService {
     private static final String MSG_TAI_KHOAN_BI_KHOA = "Tài khoản đã bị khóa";
     private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
     private static final String MSG_KHONG_CO_QUYEN = "Bạn không có quyền thực hiện chức năng này";
+    private static final String MSG_DANG_CO_GIAO_DICH = "Khách hàng đang có giao dịch, không thể xóa";
 
     private final KhachHangRepository khachHangRepository;
     private final NhanVienRepository nhanVienRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final TaiKhoanService taiKhoanService;
+    private final GiaoDichRepository giaoDichRepository;
+    private final NhuCauRepository nhuCauRepository;
+    private final BatDongSanRepository batDongSanRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<KhachHangListItemResponse> findDanhSachKhachHang(
@@ -155,8 +165,16 @@ public class KhachHangService {
         findAdminHopLe(principal);
         KhachHang kh = khachHangRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(MSG_NOT_FOUND));
+        if (giaoDichRepository.existsByKhachHangAndTinhTrang(id, TinhTrangGiaoDich.DANG_XU_LY)) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_DANG_CO_GIAO_DICH);
+        }
         khachHangRepository.delete(kh);
-        log.info("Xóa mềm khách hàng thành công, id: {}", id);
+        LocalDateTime deletedAt = LocalDateTime.now();
+        int soNhuCauDaXoa = nhuCauRepository.softDeleteByKhachHangId(id, deletedAt);
+        int soBdsDaXoa = batDongSanRepository.softDeleteByKhachHangIdAndTinhTrang(
+                id, TinhTrangBds.CO_SAN, deletedAt);
+        log.info("Xóa mềm khách hàng thành công, id: {}, nhu cầu đã xóa: {}, BĐS có sẵn đã xóa: {}",
+                id, soNhuCauDaXoa, soBdsDaXoa);
     }
 
     private static void validateLoaiKhachHang(boolean laKhMua, boolean laKhBan) {

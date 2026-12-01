@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
+import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.khachhang.dto.KhachHangListItemResponse;
@@ -28,6 +30,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -191,6 +194,18 @@ class KhachHangControllerTest {
                         .with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Xóa khách hàng thành công")));
+    }
+
+    @Test
+    void shouldReturnConflictWhenDeletingKhachHangWithActiveTransaction() throws Exception {
+        doThrow(new BusinessException(HttpStatus.CONFLICT, "Khách hàng đang có giao dịch, không thể xóa"))
+                .when(khachHangService).deleteKhachHang(eq(12L), any());
+
+        mockMvc.perform(delete(BASE_URL + "/{id}", 12L)
+                        .with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Khách hàng đang có giao dịch, không thể xóa")));
     }
 
     @Test
