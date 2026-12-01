@@ -18,12 +18,12 @@ public record NhuCauRequest(
 
         @NotNull(message = "Vui lòng nhập diện tích tối thiểu")
         @Positive(message = "Diện tích tối thiểu phải lớn hơn 0")
-        @Digits(integer = 8, fraction = 2, message = "Diện tích tối thiểu tối đa 2 chữ số thập phân")
+        @Digits(integer = 8, fraction = 2, message = "Diện tích tối thiểu chỉ được có 2 chữ số thập phân")
         BigDecimal dienTichMin,
 
         @NotNull(message = "Vui lòng nhập diện tích tối đa")
         @Positive(message = "Diện tích tối đa phải lớn hơn 0")
-        @Digits(integer = 8, fraction = 2, message = "Diện tích tối đa tối đa 2 chữ số thập phân")
+        @Digits(integer = 8, fraction = 2, message = "Diện tích tối đa chỉ được có 2 chữ số thập phân")
         BigDecimal dienTichMax,
 
         @NotNull(message = "Vui lòng nhập giá tối thiểu")
