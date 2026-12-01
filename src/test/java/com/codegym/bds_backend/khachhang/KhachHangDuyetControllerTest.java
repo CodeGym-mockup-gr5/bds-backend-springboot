@@ -2,6 +2,7 @@ package com.codegym.bds_backend.khachhang;
 
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -48,9 +49,9 @@ class KhachHangDuyetControllerTest {
 
     @Test
     void shouldReturnDanhSachChoDuyetWhenAdminRequests() throws Exception {
-        KhachHangChoDuyetResponse dong =
-                new KhachHangChoDuyetResponse(12L, "KH012", "Nguyễn Văn An", "0912345678", "an@example.com");
-        when(khachHangDuyetService.getDanhSachKhachHangChoDuyet(any(Pageable.class)))
+        KhachHangChoDuyetResponse dong = new KhachHangChoDuyetResponse(
+                12L, "KH012", "Nguyễn Văn An", "0912345678", "an@example.com", "001234567890");
+        when(khachHangDuyetService.getDanhSachKhachHangChoDuyet(any(Pageable.class), any(JwtPrincipal.class)))
                 .thenReturn(new PageResponse<>(List.of(dong), 0, 20, 1, 1));
 
         mockMvc.perform(get(URL_CHO_DUYET).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
@@ -61,12 +62,13 @@ class KhachHangDuyetControllerTest {
                 .andExpect(jsonPath("$.data.content[0].maKh", is("KH012")))
                 .andExpect(jsonPath("$.data.content[0].hoTen", is("Nguyễn Văn An")))
                 .andExpect(jsonPath("$.data.content[0].soDienThoai", is("0912345678")))
-                .andExpect(jsonPath("$.data.content[0].email", is("an@example.com")));
+                .andExpect(jsonPath("$.data.content[0].email", is("an@example.com")))
+                .andExpect(jsonPath("$.data.content[0].soCccd", is("001234567890")));
     }
 
     @Test
     void shouldApproveKhachHangWhenAdminRequests() throws Exception {
-        when(khachHangDuyetService.approveKhachHang(12L))
+        when(khachHangDuyetService.approveKhachHang(eq(12L), any(JwtPrincipal.class)))
                 .thenReturn(new DuyetKhachHangResponse(12L, "KH012", true, "DA_DUYET"));
 
         mockMvc.perform(put(URL_DUYET, 12L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
@@ -78,7 +80,7 @@ class KhachHangDuyetControllerTest {
 
     @Test
     void shouldReturnNotFoundWhenKhachHangDoesNotExist() throws Exception {
-        when(khachHangDuyetService.approveKhachHang(99L))
+        when(khachHangDuyetService.approveKhachHang(eq(99L), any(JwtPrincipal.class)))
                 .thenThrow(new NotFoundException("Không tìm thấy khách hàng"));
 
         mockMvc.perform(put(URL_DUYET, 99L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
@@ -89,7 +91,7 @@ class KhachHangDuyetControllerTest {
 
     @Test
     void shouldReturnConflictWhenKhachHangDaDuyet() throws Exception {
-        when(khachHangDuyetService.approveKhachHang(12L))
+        when(khachHangDuyetService.approveKhachHang(eq(12L), any(JwtPrincipal.class)))
                 .thenThrow(new BusinessException("Khách hàng không ở trạng thái chờ duyệt"));
 
         mockMvc.perform(put(URL_DUYET, 12L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
@@ -104,7 +106,7 @@ class KhachHangDuyetControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success", is(false)));
 
-        verify(khachHangDuyetService, never()).approveKhachHang(any());
+        verify(khachHangDuyetService, never()).approveKhachHang(any(), any());
     }
 
     @Test
@@ -112,7 +114,7 @@ class KhachHangDuyetControllerTest {
         mockMvc.perform(get(URL_CHO_DUYET).with(user("ROLE_NHAN_VIEN")))
                 .andExpect(status().isForbidden());
 
-        verify(khachHangDuyetService, never()).getDanhSachKhachHangChoDuyet(any());
+        verify(khachHangDuyetService, never()).getDanhSachKhachHangChoDuyet(any(), any());
     }
 
     @Test
@@ -120,7 +122,7 @@ class KhachHangDuyetControllerTest {
         mockMvc.perform(put(URL_DUYET, 12L).with(user("ROLE_KHACH_HANG")))
                 .andExpect(status().isForbidden());
 
-        verify(khachHangDuyetService, never()).approveKhachHang(any());
+        verify(khachHangDuyetService, never()).approveKhachHang(any(), any());
     }
 
     @Test
@@ -131,8 +133,8 @@ class KhachHangDuyetControllerTest {
         mockMvc.perform(get(URL_CHO_DUYET))
                 .andExpect(status().isUnauthorized());
 
-        verify(khachHangDuyetService, never()).approveKhachHang(any());
-        verify(khachHangDuyetService, never()).getDanhSachKhachHangChoDuyet(any());
+        verify(khachHangDuyetService, never()).approveKhachHang(any(), any());
+        verify(khachHangDuyetService, never()).getDanhSachKhachHangChoDuyet(any(), any());
     }
 
     private static RequestPostProcessor user(String... roles) {
