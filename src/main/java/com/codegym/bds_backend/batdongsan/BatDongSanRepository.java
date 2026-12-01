@@ -24,6 +24,8 @@ public interface BatDongSanRepository
     @EntityGraph(attributePaths = {"khachHang", "hinhAnh"})
     Optional<BatDongSan> findWithChiTietById(Long id);
 
+    boolean existsByKhachHangIdAndTinhTrang(Long khachHangId, TinhTrangBds tinhTrang);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE BatDongSan b SET b.deletedAt = :deletedAt "
             + "WHERE b.khachHang.id = :khachHangId "

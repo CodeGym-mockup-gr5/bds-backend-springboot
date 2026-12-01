@@ -11,4 +11,8 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
     boolean existsByKhachHangAndTinhTrang(
             @Param("khachHangId") Long khachHangId,
             @Param("tinhTrang") TinhTrangGiaoDich tinhTrang);
+
+    @Query("SELECT COUNT(gd) > 0 FROM GiaoDich gd "
+            + "WHERE gd.khMua.id = :khachHangId OR gd.khBan.id = :khachHangId")
+    boolean existsByKhachHangId(@Param("khachHangId") Long khachHangId);
 }

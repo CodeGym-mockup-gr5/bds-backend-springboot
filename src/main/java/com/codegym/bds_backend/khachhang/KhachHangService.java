@@ -41,6 +41,8 @@ public class KhachHangService {
     private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
     private static final String MSG_KHONG_CO_QUYEN = "Bạn không có quyền thực hiện chức năng này";
     private static final String MSG_DANG_CO_GIAO_DICH = "Khách hàng đang có giao dịch, không thể xóa";
+    private static final String MSG_DA_CO_LICH_SU_GIAO_DICH = "Khách hàng đã có lịch sử giao dịch, không thể xóa";
+    private static final String MSG_CO_BDS_DA_BAN = "Khách hàng có bất động sản đã bán, không thể xóa";
 
     private final KhachHangRepository khachHangRepository;
     private final NhanVienRepository nhanVienRepository;
@@ -167,6 +169,12 @@ public class KhachHangService {
                 .orElseThrow(() -> new NotFoundException(MSG_NOT_FOUND));
         if (giaoDichRepository.existsByKhachHangAndTinhTrang(id, TinhTrangGiaoDich.DANG_XU_LY)) {
             throw new BusinessException(HttpStatus.CONFLICT, MSG_DANG_CO_GIAO_DICH);
+        }
+        if (giaoDichRepository.existsByKhachHangId(id)) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_DA_CO_LICH_SU_GIAO_DICH);
+        }
+        if (batDongSanRepository.existsByKhachHangIdAndTinhTrang(id, TinhTrangBds.DA_BAN)) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_CO_BDS_DA_BAN);
         }
         khachHangRepository.delete(kh);
         LocalDateTime deletedAt = LocalDateTime.now();

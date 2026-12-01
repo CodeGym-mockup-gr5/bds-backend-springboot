@@ -328,6 +328,8 @@ class KhachHangServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
         when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
         when(giaoDichRepository.existsByKhachHangAndTinhTrang(12L, TinhTrangGiaoDich.DANG_XU_LY)).thenReturn(false);
+        when(giaoDichRepository.existsByKhachHangId(12L)).thenReturn(false);
+        when(batDongSanRepository.existsByKhachHangIdAndTinhTrang(12L, TinhTrangBds.DA_BAN)).thenReturn(false);
 
         khachHangService.deleteKhachHang(12L, adminPrincipal());
 
@@ -351,6 +353,43 @@ class KhachHangServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
         assertEquals("Khách hàng đang có giao dịch, không thể xóa", ex.getMessage());
+        verify(khachHangRepository, never()).delete(any());
+        verify(nhuCauRepository, never()).softDeleteByKhachHangId(any(), any());
+        verify(batDongSanRepository, never()).softDeleteByKhachHangIdAndTinhTrang(any(), any(), any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenDeletingKhachHangWithHistoricalGiaoDich() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(giaoDichRepository.existsByKhachHangAndTinhTrang(12L, TinhTrangGiaoDich.DANG_XU_LY)).thenReturn(false);
+        when(giaoDichRepository.existsByKhachHangId(12L)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.deleteKhachHang(12L, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("Khách hàng đã có lịch sử giao dịch, không thể xóa", ex.getMessage());
+        verify(khachHangRepository, never()).delete(any());
+        verify(nhuCauRepository, never()).softDeleteByKhachHangId(any(), any());
+        verify(batDongSanRepository, never()).softDeleteByKhachHangIdAndTinhTrang(any(), any(), any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenDeletingKhachHangWithDaBanBatDongSan() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(giaoDichRepository.existsByKhachHangAndTinhTrang(12L, TinhTrangGiaoDich.DANG_XU_LY)).thenReturn(false);
+        when(giaoDichRepository.existsByKhachHangId(12L)).thenReturn(false);
+        when(batDongSanRepository.existsByKhachHangIdAndTinhTrang(12L, TinhTrangBds.DA_BAN)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.deleteKhachHang(12L, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("Khách hàng có bất động sản đã bán, không thể xóa", ex.getMessage());
         verify(khachHangRepository, never()).delete(any());
         verify(nhuCauRepository, never()).softDeleteByKhachHangId(any(), any());
         verify(batDongSanRepository, never()).softDeleteByKhachHangIdAndTinhTrang(any(), any(), any());
