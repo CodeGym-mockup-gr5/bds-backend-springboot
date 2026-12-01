@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class GiaoDichMapper {
 
-    public GiaoDichListItemResponse toListItemResponse(GiaoDichListRow row) {
+    public GiaoDichListItemResponse toListItemResponse(GiaoDichListRow row, boolean coTheXoa) {
         return new GiaoDichListItemResponse(
                 row.id(),
                 row.maGd(),
@@ -25,7 +25,8 @@ public class GiaoDichMapper {
                 row.soTien(),
                 row.ngayGd(),
                 row.tyLeHoaHong(),
-                row.tinhTrang());
+                row.tinhTrang(),
+                coTheXoa);
     }
 
     public GiaoDichDetailResponse toDetailResponse(GiaoDichDetailRow row, boolean coTheSua, boolean coTheXoa) {

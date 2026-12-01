@@ -46,9 +46,13 @@ public class GiaoDichService {
         String pattern = StringUtils.hasText(request.tuKhoa())
                 ? LikeEscaper.containsPattern(request.tuKhoa())
                 : null;
+        boolean laAdmin = currentUser.isAdmin();
+        Long nhanVienHienTaiId = findNhanVienHienTaiId().orElse(null);
         return PageResponse.of(giaoDichRepository
                 .searchList(pattern, PageRequest.of(page, size, DEFAULT_SORT))
-                .map(giaoDichMapper::toListItemResponse));
+                .map(row -> giaoDichMapper.toListItemResponse(
+                        row,
+                        GiaoDichQuyen.coTheXoa(laAdmin, nhanVienHienTaiId, row.nhanVienId(), row.tinhTrang()))));
     }
 
     public GiaoDichDetailResponse getGiaoDich(Long id) {

@@ -1,5 +1,6 @@
 package com.codegym.bds_backend.giaodich;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -116,6 +117,27 @@ class GiaoDichChiTietXoaIntegrationTest {
                 .andExpect(jsonPath("$.data.batDongSan.tinhTrang", is("CO_SAN")))
                 .andExpect(jsonPath("$.data.coTheSua", is(true)))
                 .andExpect(jsonPath("$.data.coTheXoa", is(true)));
+    }
+
+    @Test
+    void shouldFlagOnlyOwnTransactionInProgressAsDeletableInListForStaff() throws Exception {
+        mockMvc.perform(get(LIST_URL).param("tuKhoa", "TGD-91").with(nhanVienA()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", is(4)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-911')].coTheXoa", contains(true)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-912')].coTheXoa", contains(false)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-913')].coTheXoa", contains(false)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-914')].coTheXoa", contains(false)));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldFlagEveryTransactionExceptSuccessfulAsDeletableInListForAdmin() throws Exception {
+        mockMvc.perform(get(LIST_URL).param("tuKhoa", "TGD-91"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-912')].coTheXoa", contains(true)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-913')].coTheXoa", contains(false)))
+                .andExpect(jsonPath("$.data.content[?(@.maGd == 'TGD-914')].coTheXoa", contains(true)));
     }
 
     @Test

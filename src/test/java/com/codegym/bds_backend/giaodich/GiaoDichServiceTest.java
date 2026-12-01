@@ -111,6 +111,33 @@ class GiaoDichServiceTest {
         assertThat(item.benBan().maKh()).isEqualTo("KH203");
     }
 
+    @Test
+    void shouldFlagRowsAdminCanDelete() {
+        when(currentUser.isAdmin()).thenReturn(true);
+        when(giaoDichRepository.searchList(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(row(102L, 206L)), PageRequest.of(0, 10), 1));
+
+        GiaoDichListItemResponse item = giaoDichService
+                .searchGiaoDich(new GiaoDichSearchRequest(null, null, null))
+                .content()
+                .get(0);
+
+        assertThat(item.coTheXoa()).isTrue();
+    }
+
+    @Test
+    void shouldNotFlagRowsWhenSignedInUserIsNotTheirStaff() {
+        when(giaoDichRepository.searchList(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(row(102L, 206L)), PageRequest.of(0, 10), 1));
+
+        GiaoDichListItemResponse item = giaoDichService
+                .searchGiaoDich(new GiaoDichSearchRequest(null, null, null))
+                .content()
+                .get(0);
+
+        assertThat(item.coTheXoa()).isFalse();
+    }
+
     private static GiaoDichListRow row(Long nhanVienId, Long benMuaId) {
         return new GiaoDichListRow(
                 505L, "GD505", "Bán nhà phố Hải Châu",
