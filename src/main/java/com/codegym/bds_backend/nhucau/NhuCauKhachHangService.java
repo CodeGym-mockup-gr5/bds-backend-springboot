@@ -5,10 +5,12 @@ import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangResponse;
+import com.codegym.bds_backend.nhucau.dto.NhuCauRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NhuCauKhachHangService {
     private static final int SIZE_MAC_DINH = 10;
     private static final int SIZE_TOI_DA = 50;
+    private static final String MSG_CHI_DANH_CHO_KHACH = "Chức năng này chỉ dành cho khách hàng";
 
     private final NhuCauRepository nhuCauRepository;
     private final KhachHangRepository khachHangRepository;
@@ -43,9 +46,74 @@ public class NhuCauKhachHangService {
         TaiKhoan taiKhoan = findTaiKhoanHopLe(taiKhoanId);
         KhachHang khachHang = taiKhoan.getKhachHang();
         if (khachHang == null) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "Chức năng này chỉ dành cho khách hàng");
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHI_DANH_CHO_KHACH);
         }
         return searchNhuCau(khachHang.getId(), filter, null, page, size);
+    }
+
+    @Transactional
+    public NhuCauKhachHangResponse createNhuCauCuaToi(Long taiKhoanId, NhuCauRequest request) {
+        KhachHang khachHang = findKhachHangCuaTaiKhoan(taiKhoanId);
+        NhuCau nhuCau = saveNhuCauMoi(khachHang, request, TrangThaiNhuCau.CHO_DUYET);
+        log.info("Tài khoản id={} tạo nhu cầu {} chờ duyệt", taiKhoanId, nhuCau.getMaNc());
+        return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
+    }
+
+    @Transactional
+    public NhuCauKhachHangResponse createNhuCauChoKhachHang(
+            Long taiKhoanId, Long khachHangId, NhuCauRequest request) {
+        KhachHang khachHang = khachHangRepository
+                .findById(khachHangId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        NhuCau nhuCau = saveNhuCauMoi(khachHang, request, TrangThaiNhuCau.DA_DUYET);
+        log.info("Tài khoản id={} tạo nhu cầu {} cho khách hàng id={}", taiKhoanId, nhuCau.getMaNc(), khachHangId);
+        return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
+    }
+
+    @Transactional
+    public NhuCauKhachHangResponse resubmitNhuCau(Long taiKhoanId, Long nhuCauId, NhuCauRequest request) {
+        KhachHang khachHang = findKhachHangCuaTaiKhoan(taiKhoanId);
+        NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(nhuCauId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhu cầu"));
+        if (!nhuCau.getKhachHang().getId().equals(khachHang.getId())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn chỉ được sửa nhu cầu của chính mình");
+        }
+        if (nhuCau.getTrangThai() != TrangThaiNhuCau.TU_CHOI) {
+            throw new BusinessException("Chỉ sửa được nhu cầu bị từ chối");
+        }
+        ganThongTin(nhuCau, request);
+        nhuCau.setTrangThai(TrangThaiNhuCau.CHO_DUYET);
+        nhuCau.setLyDoTuChoi(null);
+        log.info("Tài khoản id={} sửa và gửi lại nhu cầu {}", taiKhoanId, nhuCau.getMaNc());
+        return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
+    }
+
+    private KhachHang findKhachHangCuaTaiKhoan(Long taiKhoanId) {
+        KhachHang khachHang = findTaiKhoanHopLe(taiKhoanId).getKhachHang();
+        if (khachHang == null) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHI_DANH_CHO_KHACH);
+        }
+        return khachHang;
+    }
+
+    private NhuCau saveNhuCauMoi(KhachHang khachHang, NhuCauRequest request, TrangThaiNhuCau trangThai) {
+        NhuCau nhuCau = new NhuCau();
+        nhuCau.setKhachHang(khachHang);
+        ganThongTin(nhuCau, request);
+        nhuCau.setTrangThai(trangThai);
+        nhuCau = nhuCauRepository.saveAndFlush(nhuCau);
+        nhuCau.setMaNc(MaHienThi.format(MaHienThi.NHU_CAU, nhuCau.getId()));
+        return nhuCau;
+    }
+
+    private static void ganThongTin(NhuCau nhuCau, NhuCauRequest request) {
+        nhuCau.setLoaiBds(request.loaiBds());
+        nhuCau.setViTri(request.viTri());
+        nhuCau.setDienTichMin(request.dienTichMin());
+        nhuCau.setDienTichMax(request.dienTichMax());
+        nhuCau.setGiaMin(request.giaMin());
+        nhuCau.setGiaMax(request.giaMax());
+        nhuCau.setGhiChu(request.ghiChu());
     }
 
     private TaiKhoan findTaiKhoanHopLe(Long taiKhoanId) {

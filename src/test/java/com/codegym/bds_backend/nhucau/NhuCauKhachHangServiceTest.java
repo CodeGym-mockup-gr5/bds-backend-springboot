@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.nhucau;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -21,6 +22,7 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangResponse;
+import com.codegym.bds_backend.nhucau.dto.NhuCauRequest;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -238,5 +240,137 @@ class NhuCauKhachHangServiceTest {
 
             spec.verify(() -> NhuCauSpecification.timNhuCauCuaKhachHang(206L, KHONG_LOC, null));
         }
+    }
+
+    private static NhuCauRequest nhuCauRequest() {
+        return new NhuCauRequest(LoaiBds.NHA_O, ViTri.NGOAI_O, new BigDecimal("60.5"), new BigDecimal("90"),
+                3_000_000_000L, 4_000_000_000L, "  Gần chợ  ");
+    }
+
+    private void giaLapLuuNhuCau() {
+        when(nhuCauRepository.saveAndFlush(any(NhuCau.class))).thenAnswer(invocation -> {
+            NhuCau daLuu = invocation.getArgument(0);
+            daLuu.setId(42L);
+            return daLuu;
+        });
+    }
+
+    @Test
+    void shouldCreateNhuCauChoDuyetWhenKhachTaoChoMinh() {
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        giaLapLuuNhuCau();
+
+        NhuCauKhachHangResponse ketQua = nhuCauKhachHangService.createNhuCauCuaToi(2L, nhuCauRequest());
+
+        assertEquals("NC042", ketQua.maNc());
+        assertEquals(TrangThaiNhuCau.CHO_DUYET, ketQua.trangThai());
+        assertEquals(206L, ketQua.khachHangId());
+        assertEquals(new BigDecimal("60.5"), ketQua.dienTichMin());
+        assertEquals("Gần chợ", ketQua.ghiChu());
+        assertNull(ketQua.lyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenNhanVienGoiTaoNhuCauCuaToi() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.createNhuCauCuaToi(1L, nhuCauRequest()));
+
+        assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+        verify(nhuCauRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldCreateNhuCauDaDuyetWhenNhanVienTaoChoKhach() {
+        when(khachHangRepository.findById(206L)).thenReturn(Optional.of(khachHang));
+        giaLapLuuNhuCau();
+
+        NhuCauKhachHangResponse ketQua =
+                nhuCauKhachHangService.createNhuCauChoKhachHang(1L, 206L, nhuCauRequest());
+
+        assertEquals("NC042", ketQua.maNc());
+        assertEquals(TrangThaiNhuCau.DA_DUYET, ketQua.trangThai());
+        assertEquals("KH206", ketQua.maKh());
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenTaoNhuCauChoKhachKhongTonTai() {
+        when(khachHangRepository.findById(999L)).thenReturn(Optional.empty());
+
+        NotFoundException loi = assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.createNhuCauChoKhachHang(1L, 999L, nhuCauRequest()));
+
+        assertEquals("Không tìm thấy khách hàng", loi.getMessage());
+        verify(nhuCauRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldResubmitNhuCauTuChoiVeChoDuyet() {
+        nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
+        nhuCau.setLyDoTuChoi("Thiếu thông tin");
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(401L)).thenReturn(Optional.of(nhuCau));
+
+        NhuCauKhachHangResponse ketQua = nhuCauKhachHangService.resubmitNhuCau(2L, 401L, nhuCauRequest());
+
+        assertEquals(TrangThaiNhuCau.CHO_DUYET, nhuCau.getTrangThai());
+        assertNull(nhuCau.getLyDoTuChoi());
+        assertEquals(LoaiBds.NHA_O, nhuCau.getLoaiBds());
+        assertEquals(ViTri.NGOAI_O, nhuCau.getViTri());
+        assertEquals(4_000_000_000L, nhuCau.getGiaMax());
+        assertEquals("NC401", ketQua.maNc());
+        assertEquals(TrangThaiNhuCau.CHO_DUYET, ketQua.trangThai());
+        assertNull(ketQua.lyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowConflictWhenResubmitNhuCauChoDuyet() {
+        kiemTraGuiLaiBiTuChoiVoiTrangThai(TrangThaiNhuCau.CHO_DUYET);
+    }
+
+    @Test
+    void shouldThrowConflictWhenResubmitNhuCauDaDuyet() {
+        kiemTraGuiLaiBiTuChoiVoiTrangThai(TrangThaiNhuCau.DA_DUYET);
+    }
+
+    private void kiemTraGuiLaiBiTuChoiVoiTrangThai(TrangThaiNhuCau trangThai) {
+        nhuCau.setTrangThai(trangThai);
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(401L)).thenReturn(Optional.of(nhuCau));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.resubmitNhuCau(2L, 401L, nhuCauRequest()));
+
+        assertEquals(HttpStatus.CONFLICT, loi.getStatus());
+        assertEquals("Chỉ sửa được nhu cầu bị từ chối", loi.getMessage());
+        assertEquals(trangThai, nhuCau.getTrangThai());
+        assertEquals(LoaiBds.DAT, nhuCau.getLoaiBds());
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenResubmitNhuCauCuaKhachKhac() {
+        KhachHang nguoiKhac = new KhachHang();
+        nguoiKhac.setId(207L);
+        nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(nguoiKhac)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(401L)).thenReturn(Optional.of(nhuCau));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.resubmitNhuCau(2L, 401L, nhuCauRequest()));
+
+        assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+        assertEquals(TrangThaiNhuCau.TU_CHOI, nhuCau.getTrangThai());
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenResubmitNhuCauKhongTonTai() {
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(999L)).thenReturn(Optional.empty());
+
+        NotFoundException loi = assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.resubmitNhuCau(2L, 999L, nhuCauRequest()));
+
+        assertEquals("Không tìm thấy nhu cầu", loi.getMessage());
     }
 }
