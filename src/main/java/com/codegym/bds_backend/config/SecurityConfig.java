@@ -53,6 +53,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
                         .requestMatchers("/api/v1/bat-dong-san/moi-dang").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bat-dong-san/*/nhu-cau-phu-hop")
+                                .hasAnyRole("ADMIN", "NHAN_VIEN")
 
                         .requestMatchers(HttpMethod.GET, "/api/v1/bat-dong-san/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/thong-bao/**").permitAll()
