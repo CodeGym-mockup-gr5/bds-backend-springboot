@@ -15,5 +15,7 @@ public record KhachHangChoDuyetResponse(
         @Schema(description = "Email", example = "an@example.com")
         String email,
         @Schema(description = "Số CCCD", example = "001234567890")
-        String soCccd) {
+        String soCccd,
+        @Schema(description = "Lý do từ chối gần nhất, null khi đang chờ duyệt", example = "null")
+        String lyDoTuChoi) {
 }

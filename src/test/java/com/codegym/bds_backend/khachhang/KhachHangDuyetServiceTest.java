@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.khachhang;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -48,7 +49,7 @@ class KhachHangDuyetServiceTest {
     void shouldApproveKhachHangWhenKhachHangChoDuyet() {
         KhachHang khachHang = khachHang(12L, true, TrangThaiDuyet.CHO_DUYET);
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
-        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(khachHang));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
 
         DuyetKhachHangResponse response = khachHangDuyetService.approveKhachHang(12L, adminPrincipal());
 
@@ -57,12 +58,92 @@ class KhachHangDuyetServiceTest {
         assertEquals("KH012", response.maKh());
         assertEquals(Boolean.TRUE, response.laKhBan());
         assertEquals("DA_DUYET", response.trangThaiDuyet());
+        assertNull(response.lyDoTuChoi());
+    }
+
+    @Test
+    void shouldClearLyDoTuChoiWhenApproveKhachHangGuiLai() {
+        KhachHang khachHang = khachHang(12L, true, TrangThaiDuyet.CHO_DUYET);
+        khachHang.setLyDoTuChoi("Lý do cũ");
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
+
+        khachHangDuyetService.approveKhachHang(12L, adminPrincipal());
+
+        assertEquals(TrangThaiDuyet.DA_DUYET, khachHang.getTrangThaiDuyet());
+        assertNull(khachHang.getLyDoTuChoi());
+    }
+
+    @Test
+    void shouldRejectKhachHangWithTrimmedLyDoWhenChoDuyet() {
+        KhachHang khachHang = khachHang(12L, true, TrangThaiDuyet.CHO_DUYET);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
+
+        DuyetKhachHangResponse response = khachHangDuyetService
+                .rejectKhachHang(12L, "  Số CCCD không khớp với giấy tờ  ", adminPrincipal());
+
+        assertEquals(TrangThaiDuyet.TU_CHOI, khachHang.getTrangThaiDuyet());
+        assertEquals("Số CCCD không khớp với giấy tờ", khachHang.getLyDoTuChoi());
+        assertEquals(Boolean.TRUE, khachHang.isLaKhBan());
+        assertEquals("TU_CHOI", response.trangThaiDuyet());
+        assertEquals("Số CCCD không khớp với giấy tờ", response.lyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowConflictWhenRejectKhachHangNotChoDuyet() {
+        for (TrangThaiDuyet trangThai : List.of(TrangThaiDuyet.DA_DUYET, TrangThaiDuyet.TU_CHOI)) {
+            KhachHang khachHang = khachHang(12L, true, trangThai);
+            when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
+            when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
+
+            BusinessException e = assertThrows(BusinessException.class,
+                    () -> khachHangDuyetService.rejectKhachHang(12L, "Lý do", adminPrincipal()));
+
+            assertEquals(HttpStatus.CONFLICT, e.getStatus());
+            assertEquals("Khách hàng không ở trạng thái chờ duyệt", e.getMessage());
+            assertEquals(trangThai, khachHang.getTrangThaiDuyet());
+            assertNull(khachHang.getLyDoTuChoi());
+        }
+    }
+
+    @Test
+    void shouldThrowConflictWhenRejectKhachChiMua() {
+        KhachHang khachHang = khachHang(12L, false, TrangThaiDuyet.CHO_DUYET);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> khachHangDuyetService.rejectKhachHang(12L, "Lý do", adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, e.getStatus());
+        assertNull(khachHang.getLyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenRejectKhachHangDoesNotExist() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
+        when(khachHangRepository.findForUpdateById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class,
+                () -> khachHangDuyetService.rejectKhachHang(99L, "Lý do", adminPrincipal()));
+    }
+
+    @Test
+    void shouldForbidRejectWhenTaiKhoanNotAdminInDb() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, false)));
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> khachHangDuyetService.rejectKhachHang(12L, "Lý do", adminPrincipal()));
+
+        assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
+        verify(khachHangRepository, never()).findForUpdateById(any());
     }
 
     @Test
     void shouldThrowNotFoundExceptionWhenKhachHangDoesNotExist() {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
-        when(khachHangRepository.findById(99L)).thenReturn(Optional.empty());
+        when(khachHangRepository.findForUpdateById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> khachHangDuyetService.approveKhachHang(99L, adminPrincipal()));
     }
@@ -71,7 +152,7 @@ class KhachHangDuyetServiceTest {
     void shouldThrowBusinessExceptionWhenKhachHangDaDuyet() {
         KhachHang khachHang = khachHang(12L, true, TrangThaiDuyet.DA_DUYET);
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
-        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(khachHang));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
 
         BusinessException e = assertThrows(BusinessException.class,
                 () -> khachHangDuyetService.approveKhachHang(12L, adminPrincipal()));
@@ -85,7 +166,7 @@ class KhachHangDuyetServiceTest {
     void shouldThrowBusinessExceptionWhenKhachHangChuaDangKyBan() {
         KhachHang khachHang = khachHang(12L, false, TrangThaiDuyet.CHO_DUYET);
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(adminTaiKhoan(1L, true)));
-        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(khachHang));
+        when(khachHangRepository.findForUpdateById(12L)).thenReturn(Optional.of(khachHang));
 
         BusinessException e = assertThrows(BusinessException.class,
                 () -> khachHangDuyetService.approveKhachHang(12L, adminPrincipal()));
@@ -116,7 +197,7 @@ class KhachHangDuyetServiceTest {
         assertEquals(Sort.by(Sort.Direction.ASC, "id"), captor.getValue().getSort());
         assertEquals(1, response.content().size());
         assertEquals(new KhachHangChoDuyetResponse(
-                12L, "KH012", "Nguyễn Văn An", "0912345678", "an@example.com", "001234567890"),
+                12L, "KH012", "Nguyễn Văn An", "0912345678", "an@example.com", "001234567890", null),
                 response.content().get(0));
         assertEquals(6, response.totalElements());
     }
@@ -132,7 +213,7 @@ class KhachHangDuyetServiceTest {
         assertThrows(NotFoundException.class, () -> khachHangDuyetService
                 .approveKhachHang(12L, adminPrincipal()));
         verify(khachHangRepository, never()).findByLaKhBanTrueAndTrangThaiDuyet(any(), any());
-        verify(khachHangRepository, never()).findById(any());
+        verify(khachHangRepository, never()).findForUpdateById(any());
     }
 
     @Test
@@ -147,7 +228,7 @@ class KhachHangDuyetServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, listEx.getStatus());
         assertEquals(HttpStatus.FORBIDDEN, approveEx.getStatus());
         verify(khachHangRepository, never()).findByLaKhBanTrueAndTrangThaiDuyet(any(), any());
-        verify(khachHangRepository, never()).findById(any());
+        verify(khachHangRepository, never()).findForUpdateById(any());
     }
 
     @Test

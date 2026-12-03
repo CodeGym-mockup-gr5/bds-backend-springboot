@@ -31,6 +31,9 @@ INSERT INTO khach_hang (id, ma_kh, ho_ten, la_kh_mua, la_kh_ban, ngay_sinh, gioi
   (209, 'KH209', 'Ngô Thị Lan', TRUE, FALSE, '1996-09-08', 'NU', '19 đường Bạch Đằng, phường Hải Châu 2, quận Hải Châu, Đà Nẵng', '0987000209', 'lan.nt@example.com', NULL),
   (210, 'KH210', 'Đỗ Minh Khoa', TRUE, TRUE, '1982-01-27', 'NAM', '40 đường Hoàng Diệu, phường 12, quận 4, TP. Hồ Chí Minh', '0987000210', 'khoa.dm@example.com', '079082000210');
 
+INSERT INTO khach_hang (id, ma_kh, ho_ten, la_kh_mua, la_kh_ban, trang_thai_duyet, ngay_sinh, gioi_tinh, dia_chi, so_dien_thoai, email, so_cccd, ly_do_tu_choi) VALUES
+  (211, 'KH211', 'Trịnh Văn Sơn', TRUE, TRUE, 'TU_CHOI', '1989-05-16', 'NAM', '27 đường Phan Chu Trinh, phường Phan Chu Trinh, quận Hoàn Kiếm, Hà Nội', '0987000211', 'son.tv@example.com', '001089000211', 'Số CCCD không khớp với giấy tờ');
+
 INSERT INTO tai_khoan (id, ten_dang_nhap, nhan_vien_id, khach_hang_id) VALUES
   (101, 'nv101', 101, NULL),
   (102, 'nv102', 102, NULL),
@@ -42,7 +45,8 @@ INSERT INTO tai_khoan (id, ten_dang_nhap, nhan_vien_id, khach_hang_id) VALUES
   (202, 'kh202', NULL, 202),
   (203, 'kh203', NULL, 203),
   (204, 'kh204', NULL, 204),
-  (205, 'kh205', NULL, 205);
+  (205, 'kh205', NULL, 205),
+  (211, 'kh211', NULL, 211);
 
 INSERT INTO bat_dong_san (id, ma_bds, khach_hang_id, loai_bds, dia_chi, vi_tri, huong, dien_tich, gia, phap_ly, tinh_trang, ngay_dang, ghi_chu) VALUES
   (301, 'BDS301', 201, 'DAT', 'Lô 12 đường Nguyễn Chí Thanh, quận Đống Đa, Hà Nội', 'TRUNG_TAM', 'DONG', 80, 2400000000, 'Sổ đỏ chính chủ', 'DA_BAN', '2026-05-20', 'Gần công viên'),

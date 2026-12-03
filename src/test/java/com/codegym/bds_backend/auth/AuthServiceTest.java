@@ -252,6 +252,42 @@ class AuthServiceTest {
     }
 
     @Test
+    void shouldRejectRegistrationWithMuonDangTinBanWhenSoCccdMissing() {
+        RegisterRequest req = new RegisterRequest(
+                "Nguyễn Văn An", "0912345678", "an@example.com", "   ",
+                "khach01", "MatKhau@123", true);
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> service.registerKhachHang(req));
+
+        assertEquals("Vui lòng bổ sung số CCCD trước khi gửi yêu cầu", ex.getMessage());
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        verify(khachHangRepository, never()).saveAndFlush(any());
+        verify(taiKhoanRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldAllowRegistrationWithoutSoCccdWhenNotMuonDangTinBan() {
+        when(khachHangRepository.saveAndFlush(any(KhachHang.class))).thenAnswer(call -> {
+            KhachHang khachHang = call.getArgument(0);
+            khachHang.setId(12L);
+            return khachHang;
+        });
+        when(passwordEncoder.encode("MatKhau@123")).thenReturn("encoded");
+        when(taiKhoanRepository.save(any(TaiKhoan.class))).thenAnswer(call -> call.getArgument(0));
+        RegisterRequest req = new RegisterRequest(
+                "Nguyễn Văn An", "0912345678", "an@example.com", null,
+                "khach01", "MatKhau@123", false);
+
+        ThongTinTaiKhoan result = service.registerKhachHang(req);
+
+        assertEquals(Boolean.FALSE, result.laKhBan());
+        ArgumentCaptor<KhachHang> captor = ArgumentCaptor.forClass(KhachHang.class);
+        verify(khachHangRepository).saveAndFlush(captor.capture());
+        assertNull(captor.getValue().getSoCccd());
+        verify(khachHangRepository, never()).existsBySoCccd(anyString());
+    }
+
+    @Test
     void shouldRejectRegistrationWhenPasswordContainsUsername() {
         RegisterRequest req = new RegisterRequest(
                 "Nguyễn Văn An", "0912345678", "an@example.com", "012345678901",

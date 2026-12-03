@@ -17,6 +17,7 @@ import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.config.AppProperties;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
+import com.codegym.bds_backend.khachhang.YeuCauDangTinService;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,6 +93,10 @@ public class AuthService {
         String email = request.email().trim().toLowerCase();
         PasswordPolicy.validateContextMatKhau("matKhau", request.matKhau(), tenDangNhap, email);
         String soCccd = request.soCccd() == null || request.soCccd().isBlank() ? null : request.soCccd().trim();
+        boolean muonDangTinBan = Boolean.TRUE.equals(request.muonDangTinBan());
+        if (muonDangTinBan && soCccd == null) {
+            throw BadRequestException.fieldError("soCccd", YeuCauDangTinService.MSG_CAN_CCCD);
+        }
         if (taiKhoanRepository.existsByTenDangNhap(tenDangNhap)) {
             throw new BusinessException("Tên đăng nhập đã tồn tại");
         }
@@ -106,7 +111,6 @@ public class AuthService {
         khachHang.setSoDienThoai(request.soDienThoai());
         khachHang.setEmail(email);
         khachHang.setSoCccd(soCccd);
-        boolean muonDangTinBan = Boolean.TRUE.equals(request.muonDangTinBan());
         khachHang.setLaKhMua(true);
         khachHang.setLaKhBan(muonDangTinBan);
         khachHang.setTrangThaiDuyet(muonDangTinBan ? TrangThaiDuyet.CHO_DUYET : TrangThaiDuyet.DA_DUYET);

@@ -21,6 +21,7 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.khachhang.dto.KhachHangProfileResponse;
 import com.codegym.bds_backend.khachhang.dto.UpdateKhachHangProfileRequest;
+import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -34,12 +35,19 @@ import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
 class KhachHangProfileServiceTest {
+    private static final String SDT_CU = "0905123456";
+    private static final String EMAIL_CU = "hoa.tran@example.com";
+    private static final String CCCD_CU = "048195000123";
+    private static final String MSG_DA_KHOA = "Thông tin định danh đã khóa, vui lòng liên hệ quản lý";
 
     @Mock
     private KhachHangRepository khachHangRepository;
 
     @Mock
     private TaiKhoanRepository taiKhoanRepository;
+
+    @Mock
+    private NhanVienRepository nhanVienRepository;
 
     @InjectMocks
     private KhachHangProfileService profileService;
@@ -56,9 +64,9 @@ class KhachHangProfileServiceTest {
         khachHang.setNgaySinh(LocalDate.of(1995, 8, 15));
         khachHang.setGioiTinh(GioiTinh.NU);
         khachHang.setDiaChi("10 Lê Lợi, Đà Nẵng");
-        khachHang.setSoDienThoai("0905123456");
-        khachHang.setEmail("hoa.tran@example.com");
-        khachHang.setSoCccd("048195000123");
+        khachHang.setSoDienThoai(SDT_CU);
+        khachHang.setEmail(EMAIL_CU);
+        khachHang.setSoCccd(CCCD_CU);
         khachHang.setLaKhMua(true);
         khachHang.setLaKhBan(false);
         khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
@@ -81,12 +89,38 @@ class KhachHangProfileServiceTest {
         assertEquals(LocalDate.of(1995, 8, 15), response.ngaySinh());
         assertEquals(GioiTinh.NU, response.gioiTinh());
         assertEquals("10 Lê Lợi, Đà Nẵng", response.diaChi());
-        assertEquals("0905123456", response.soDienThoai());
-        assertEquals("hoa.tran@example.com", response.email());
-        assertEquals("048195000123", response.soCccd());
+        assertEquals(SDT_CU, response.soDienThoai());
+        assertEquals(EMAIL_CU, response.email());
+        assertEquals(CCCD_CU, response.soCccd());
         assertTrue(response.laKhMua());
         assertFalse(response.laKhBan());
         assertEquals(TrangThaiDuyet.DA_DUYET, response.trangThaiDuyet());
+        assertNull(response.lyDoTuChoi());
+        assertTrue(response.coTheSuaThongTinDinhDanh());
+    }
+
+    @Test
+    void shouldReturnLyDoTuChoiAndEditableFlagWhenKhachBiTuChoi() {
+        khachBan(TrangThaiDuyet.TU_CHOI);
+        khachHang.setLyDoTuChoi("Số CCCD không khớp với giấy tờ");
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+
+        KhachHangProfileResponse response = profileService.getProfileKhachHang(5L);
+
+        assertEquals(TrangThaiDuyet.TU_CHOI, response.trangThaiDuyet());
+        assertEquals("Số CCCD không khớp với giấy tờ", response.lyDoTuChoi());
+        assertTrue(response.coTheSuaThongTinDinhDanh());
+    }
+
+    @Test
+    void shouldLockThongTinDinhDanhWhenKhachBanChoDuyetOrDaDuyet() {
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+
+        khachBan(TrangThaiDuyet.CHO_DUYET);
+        assertFalse(profileService.getProfileKhachHang(5L).coTheSuaThongTinDinhDanh());
+
+        khachBan(TrangThaiDuyet.DA_DUYET);
+        assertFalse(profileService.getProfileKhachHang(5L).coTheSuaThongTinDinhDanh());
     }
 
     @Test
@@ -105,95 +139,196 @@ class KhachHangProfileServiceTest {
     }
 
     @Test
-    void shouldKeepExistingSoCccdLockedWhenAlreadyPresent() {
-        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
-        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void shouldUpdateThongTinDinhDanhWhenKhachChiMua() {
+        stubTaiKhoanAndSave();
+        when(khachHangRepository.existsByEmailIgnoreCaseAndIdNot("moi@example.com", 20L)).thenReturn(false);
+        when(nhanVienRepository.existsEmailIgnoreCaseIncludingDeleted("moi@example.com")).thenReturn(false);
+        when(khachHangRepository.countSoCccdIncludingDeleted("048195000999", 20L)).thenReturn(0L);
 
-        UpdateKhachHangProfileRequest request = new UpdateKhachHangProfileRequest(
-                "  Trần Thị Hoa Mới  ",
-                LocalDate.of(1996, 1, 2),
-                GioiTinh.NU,
-                "  20 Bạch Đằng, Đà Nẵng  ",
-                "048195000999");
-
-        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L, request);
+        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L, request(
+                "  Trần Thị Hoa Mới  ", "  20 Bạch Đằng, Đà Nẵng  ", "0912000111", " Moi@Example.com ",
+                "048195000999"));
 
         assertEquals("Trần Thị Hoa Mới", updated.hoTen());
-        assertEquals(LocalDate.of(1996, 1, 2), updated.ngaySinh());
-        assertEquals(GioiTinh.NU, updated.gioiTinh());
         assertEquals("20 Bạch Đằng, Đà Nẵng", updated.diaChi());
-        assertEquals("0905123456", updated.soDienThoai());
-        assertEquals("hoa.tran@example.com", updated.email());
-        assertEquals("048195000123", updated.soCccd());
-        assertEquals("MKH-0020", updated.maKh());
-        assertTrue(updated.laKhMua());
-        assertFalse(updated.laKhBan());
-        assertEquals(TrangThaiDuyet.DA_DUYET, updated.trangThaiDuyet());
-        verify(khachHangRepository, never()).countSoCccdIncludingDeleted(anyString(), anyLong());
-        verify(khachHangRepository).save(khachHang);
-    }
-
-    @Test
-    void shouldAllowSettingSoCccdOnceWhenCurrentlyEmpty() {
-        khachHang.setSoCccd(null);
-        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
-        when(khachHangRepository.countSoCccdIncludingDeleted("048195000999", 20L)).thenReturn(0L);
-        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        UpdateKhachHangProfileRequest request = new UpdateKhachHangProfileRequest(
-                "Trần Thị Hoa",
-                LocalDate.of(1995, 8, 15),
-                GioiTinh.NU,
-                "10 Lê Lợi, Đà Nẵng",
-                "048195000999");
-
-        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L, request);
-
+        assertEquals("0912000111", updated.soDienThoai());
+        assertEquals("moi@example.com", updated.email());
         assertEquals("048195000999", updated.soCccd());
-        verify(khachHangRepository).countSoCccdIncludingDeleted("048195000999", 20L);
+        assertTrue(updated.coTheSuaThongTinDinhDanh());
         verify(khachHangRepository).save(khachHang);
     }
 
     @Test
-    void shouldThrowConflictWhenSettingDuplicateSoCccdOnEmptyProfile() {
-        khachHang.setSoCccd(null);
+    void shouldAllowKhachChiMuaToClearSoCccd() {
+        stubTaiKhoanAndSave();
+
+        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L,
+                request("Trần Thị Hoa", "10 Lê Lợi", SDT_CU, EMAIL_CU, "   "));
+
+        assertNull(updated.soCccd());
+        verify(khachHangRepository, never()).countSoCccdIncludingDeleted(anyString(), anyLong());
+    }
+
+    @Test
+    void shouldUpdateThongTinDinhDanhWhenKhachBanBiTuChoi() {
+        khachBan(TrangThaiDuyet.TU_CHOI);
+        khachHang.setLyDoTuChoi("Số CCCD không khớp với giấy tờ");
+        stubTaiKhoanAndSave();
+        when(khachHangRepository.countSoCccdIncludingDeleted("048195000777", 20L)).thenReturn(0L);
+
+        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L,
+                request("Trần Thị Hoa", "10 Lê Lợi", "0912000222", EMAIL_CU, "048195000777"));
+
+        assertEquals("048195000777", updated.soCccd());
+        assertEquals("0912000222", updated.soDienThoai());
+        assertEquals(TrangThaiDuyet.TU_CHOI, updated.trangThaiDuyet());
+        assertEquals("Số CCCD không khớp với giấy tờ", updated.lyDoTuChoi());
+        verify(khachHangRepository, never()).existsByEmailIgnoreCaseAndIdNot(anyString(), anyLong());
+    }
+
+    @Test
+    void shouldRejectClearingSoCccdWhenKhachBanBiTuChoi() {
+        khachBan(TrangThaiDuyet.TU_CHOI);
         when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
-        when(khachHangRepository.countSoCccdIncludingDeleted("048195000888", 20L)).thenReturn(1L);
 
-        UpdateKhachHangProfileRequest request = new UpdateKhachHangProfileRequest(
-                "Trần Thị Hoa",
-                LocalDate.of(1995, 8, 15),
-                GioiTinh.NU,
-                "10 Lê Lợi",
-                "048195000888");
+        BusinessException ex = assertThrows(BusinessException.class, () -> profileService
+                .updateProfileKhachHang(5L, request("Trần Thị Hoa", null, SDT_CU, EMAIL_CU, null)));
 
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> profileService.updateProfileKhachHang(5L, request));
-        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
-        assertEquals("soCccd", exception.getErrors().get(0).field());
-        assertEquals("Số CCCD đã tồn tại", exception.getErrors().get(0).message());
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        assertEquals("Khách bán cần có số CCCD", ex.getMessage());
+        assertEquals(CCCD_CU, khachHang.getSoCccd());
         verify(khachHangRepository, never()).save(any());
     }
 
     @Test
-    void shouldNormalizeBlankDiaChiToNullAndNotClearExistingSoCccd() {
+    void shouldRequireEmailWhenSuaThongTinDinhDanh() {
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> profileService
+                .updateProfileKhachHang(5L, request("Trần Thị Hoa", null, SDT_CU, null, CCCD_CU)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertEquals("email", ex.getErrors().get(0).field());
+        verify(khachHangRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenEmailDuplicatesKhachHangKhac() {
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+        when(khachHangRepository.existsByEmailIgnoreCaseAndIdNot("trung@example.com", 20L)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> profileService.updateProfileKhachHang(
+                5L, request("Trần Thị Hoa", null, SDT_CU, "trung@example.com", CCCD_CU)));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("email", ex.getErrors().get(0).field());
+        assertEquals("Email đã được sử dụng", ex.getMessage());
+        assertEquals(EMAIL_CU, khachHang.getEmail());
+        verify(khachHangRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenEmailDuplicatesNhanVien() {
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+        when(khachHangRepository.existsByEmailIgnoreCaseAndIdNot("nv@example.com", 20L)).thenReturn(false);
+        when(nhanVienRepository.existsEmailIgnoreCaseIncludingDeleted("nv@example.com")).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> profileService.updateProfileKhachHang(
+                5L, request("Trần Thị Hoa", null, SDT_CU, "nv@example.com", CCCD_CU)));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("email", ex.getErrors().get(0).field());
+        verify(khachHangRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenSoCccdDuplicatesIncludingDeleted() {
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+        when(khachHangRepository.countSoCccdIncludingDeleted("048195000888", 20L)).thenReturn(1L);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> profileService.updateProfileKhachHang(
+                5L, request("Trần Thị Hoa", null, SDT_CU, EMAIL_CU, "048195000888")));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        assertEquals("Số CCCD đã tồn tại", ex.getErrors().get(0).message());
+        assertEquals(CCCD_CU, khachHang.getSoCccd());
+        verify(khachHangRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenChangingSoCccdWhileChoDuyet() {
+        assertLockedConflict(TrangThaiDuyet.CHO_DUYET, request("Trần Thị Hoa", null, SDT_CU, EMAIL_CU,
+                "048195000999"), "soCccd");
+    }
+
+    @Test
+    void shouldThrowConflictWhenChangingEmailWhileChoDuyet() {
+        assertLockedConflict(TrangThaiDuyet.CHO_DUYET, request("Trần Thị Hoa", null, SDT_CU, "moi@example.com",
+                CCCD_CU), "email");
+    }
+
+    @Test
+    void shouldThrowConflictWhenChangingSoDienThoaiWhileDaDuyet() {
+        assertLockedConflict(TrangThaiDuyet.DA_DUYET, request("Trần Thị Hoa", null, "0912000111", EMAIL_CU,
+                CCCD_CU), "soDienThoai");
+    }
+
+    @Test
+    void shouldThrowConflictWhenChangingSoCccdWhileDaDuyet() {
+        assertLockedConflict(TrangThaiDuyet.DA_DUYET, request("Trần Thị Hoa", null, SDT_CU, EMAIL_CU,
+                "048195000999"), "soCccd");
+    }
+
+    @Test
+    void shouldIgnoreUnchangedOrMissingThongTinDinhDanhWhenLocked() {
+        khachBan(TrangThaiDuyet.DA_DUYET);
+        stubTaiKhoanAndSave();
+
+        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L,
+                request("Trần Thị Hoa Mới", "   ", SDT_CU, "HOA.TRAN@example.com", null));
+
+        assertEquals("Trần Thị Hoa Mới", updated.hoTen());
+        assertNull(updated.diaChi());
+        assertEquals(SDT_CU, updated.soDienThoai());
+        assertEquals(EMAIL_CU, updated.email());
+        assertEquals(CCCD_CU, updated.soCccd());
+        assertFalse(updated.coTheSuaThongTinDinhDanh());
+        verify(khachHangRepository, never()).countSoCccdIncludingDeleted(anyString(), anyLong());
+        verify(khachHangRepository, never()).existsByEmailIgnoreCaseAndIdNot(anyString(), anyLong());
+    }
+
+    private void assertLockedConflict(TrangThaiDuyet trangThai, UpdateKhachHangProfileRequest request,
+            String field) {
+        khachBan(trangThai);
+        when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> profileService.updateProfileKhachHang(5L, request));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals(MSG_DA_KHOA, ex.getMessage());
+        assertEquals(field, ex.getErrors().get(0).field());
+        assertEquals(SDT_CU, khachHang.getSoDienThoai());
+        assertEquals(EMAIL_CU, khachHang.getEmail());
+        assertEquals(CCCD_CU, khachHang.getSoCccd());
+        verify(khachHangRepository, never()).save(any());
+    }
+
+    private void khachBan(TrangThaiDuyet trangThai) {
+        khachHang.setLaKhBan(true);
+        khachHang.setTrangThaiDuyet(trangThai);
+    }
+
+    private void stubTaiKhoanAndSave() {
         when(taiKhoanRepository.findWithChuSoHuuById(5L)).thenReturn(Optional.of(taiKhoan));
         when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
-        UpdateKhachHangProfileRequest request = new UpdateKhachHangProfileRequest(
-                "Trần Thị Hoa",
-                null,
-                null,
-                "   ",
-                "   ");
-
-        KhachHangProfileResponse updated = profileService.updateProfileKhachHang(5L, request);
-
-        assertNull(updated.diaChi());
-        assertEquals("048195000123", updated.soCccd());
-        assertEquals("hoa.tran@example.com", updated.email());
-        assertEquals("0905123456", updated.soDienThoai());
-        verify(khachHangRepository, never()).countSoCccdIncludingDeleted(anyString(), anyLong());
+    private static UpdateKhachHangProfileRequest request(
+            String hoTen, String diaChi, String soDienThoai, String email, String soCccd) {
+        return new UpdateKhachHangProfileRequest(
+                hoTen, LocalDate.of(1995, 8, 15), GioiTinh.NU, diaChi, soDienThoai, email, soCccd);
     }
 }
