@@ -57,6 +57,12 @@ public class BatDongSan {
     @Column(name = "dia_chi", nullable = false)
     private String diaChi;
 
+    @Column(name = "vi_do", precision = 10, scale = 7)
+    private BigDecimal viDo;
+
+    @Column(name = "kinh_do", precision = 10, scale = 7)
+    private BigDecimal kinhDo;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "vi_tri", nullable = false, length = 10)

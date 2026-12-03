@@ -49,7 +49,9 @@ public class BatDongSanMapper {
                 bds.getGhiChu(),
                 bds.getNgayDang(),
                 bds.getHinhAnh().stream().map(this::toHinhAnhResponse).toList(),
-                hienChuSoHuu ? toChuSoHuuResponse(bds.getKhachHang(), hienMaKh, hienSoDienThoai) : null);
+                hienChuSoHuu ? toChuSoHuuResponse(bds.getKhachHang(), hienMaKh, hienSoDienThoai) : null,
+                bds.getViDo(),
+                bds.getKinhDo());
     }
 
     private HinhAnhResponse toHinhAnhResponse(HinhAnhBds hinhAnh) {

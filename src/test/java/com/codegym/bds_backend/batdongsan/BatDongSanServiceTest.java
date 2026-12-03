@@ -195,6 +195,8 @@ class BatDongSanServiceTest {
     void shouldHideOwnerPhoneWhenStaffViewsDetail() {
         when(currentUser.isAdminOrNhanVien()).thenReturn(true);
         BatDongSan bds = batDongSan(301L, TinhTrangBds.DA_BAN);
+        bds.setViDo(new BigDecimal("21.0225600"));
+        bds.setKinhDo(new BigDecimal("105.8096400"));
         bds.getKhachHang().setSoDienThoai("0987000201");
         bds.getHinhAnh().add(hinhAnh(1L, 301L, 0, "/uploads/bds/301-1.jpg"));
         bds.getHinhAnh().add(hinhAnh(2L, 301L, 1, "/uploads/bds/301-2.jpg"));
@@ -203,6 +205,8 @@ class BatDongSanServiceTest {
         BatDongSanDetailResponse result = batDongSanService.getChiTietBatDongSan(301L);
 
         assertThat(result.maBds()).isEqualTo("BDS301");
+        assertThat(result.viDo()).isEqualByComparingTo("21.0225600");
+        assertThat(result.kinhDo()).isEqualByComparingTo("105.8096400");
         assertThat(result.hinhAnh()).extracting("thuTu").containsExactly(0, 1);
         assertThat(result.chuSoHuu().hoTen()).isEqualTo("Chủ sở hữu 301");
         assertThat(result.chuSoHuu().soDienThoai()).isNull();

@@ -87,7 +87,9 @@ class BatDongSanDangTinServiceTest {
                 new BigDecimal("17800000000"),
                 "Sổ đỏ chính chủ",
                 "Nhà mới xây đẹp",
-                hinhAnh);
+                hinhAnh,
+                null,
+                null);
     }
 
     @Test
@@ -115,7 +117,88 @@ class BatDongSanDangTinServiceTest {
         assertEquals(new BigDecimal("237333333"), response.giaM2());
         assertTrue(khachHang.isLaKhBan());
         assertEquals(1, response.danhSachHinhAnh().size());
+        assertNull(response.viDo());
+        assertNull(response.kinhDo());
         verify(eventPublisher).publishEvent(any(BatDongSanDangTinEvent.class));
+    }
+
+    @Test
+    void shouldSaveAndReturnCoordinatesWhenBothProvided() {
+        khachHang.setLaKhBan(true);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+        stubTaiKhoanKhachHang();
+
+        ThemBatDongSanRequest reqCoToaDo = new ThemBatDongSanRequest(
+                null,
+                LoaiBds.NHA_O,
+                "Số 17 Nguyễn Văn Linh, Hải Châu, Đà Nẵng",
+                ViTri.TRUNG_TAM,
+                Huong.DONG_NAM,
+                new BigDecimal("75.00"),
+                new BigDecimal("3900000000"),
+                "Sổ hồng riêng",
+                null,
+                List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
+                new BigDecimal("16.0604200"),
+                new BigDecimal("108.2156800"));
+
+        when(batDongSanRepository.saveAndFlush(any(BatDongSan.class))).thenAnswer(invocation -> {
+            BatDongSan bds = invocation.getArgument(0);
+            bds.setId(106L);
+            return bds;
+        });
+
+        BatDongSanResponse response = batDongSanDangTinService.createBatDongSan(khachHangPrincipal(), reqCoToaDo);
+
+        assertEquals(new BigDecimal("16.0604200"), response.viDo());
+        assertEquals(new BigDecimal("108.2156800"), response.kinhDo());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenOnlyViDoOrOnlyKinhDoProvided() {
+        ThemBatDongSanRequest onlyViDo = new ThemBatDongSanRequest(
+                10L,
+                LoaiBds.DAT,
+                "Đà Nẵng",
+                ViTri.TRUNG_TAM,
+                Huong.NAM,
+                new BigDecimal("100.00"),
+                new BigDecimal("2000000000"),
+                null,
+                null,
+                List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
+                new BigDecimal("16.0604200"),
+                null);
+
+        ThemBatDongSanRequest onlyKinhDo = new ThemBatDongSanRequest(
+                10L,
+                LoaiBds.DAT,
+                "Đà Nẵng",
+                ViTri.TRUNG_TAM,
+                Huong.NAM,
+                new BigDecimal("100.00"),
+                new BigDecimal("2000000000"),
+                null,
+                null,
+                List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
+                null,
+                new BigDecimal("108.2156800"));
+
+        JwtPrincipal staffPrincipal = new JwtPrincipal(2L, "nhanvien1", List.of("ROLE_NHAN_VIEN"));
+
+        BadRequestException missingKinhDoEx = assertThrows(BadRequestException.class,
+                () -> batDongSanDangTinService.createBatDongSan(staffPrincipal, onlyViDo));
+        assertEquals("kinhDo", missingKinhDoEx.getErrors().get(0).field());
+        assertEquals("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ", missingKinhDoEx.getMessage());
+
+        BadRequestException missingViDoEx = assertThrows(BadRequestException.class,
+                () -> batDongSanDangTinService.createBatDongSan(staffPrincipal, onlyKinhDo));
+        assertEquals("viDo", missingViDoEx.getErrors().get(0).field());
+        assertEquals("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ", missingViDoEx.getMessage());
+
+        verify(khachHangRepository, never()).findById(any());
+        verify(taiKhoanRepository, never()).findWithChuSoHuuById(any());
+        verify(batDongSanRepository, never()).saveAndFlush(any(BatDongSan.class));
     }
 
     @Test
@@ -173,7 +256,9 @@ class BatDongSanDangTinServiceTest {
                 new BigDecimal("1000000000"),
                 null,
                 null,
-                hinhAnhKhongThuTu);
+                hinhAnhKhongThuTu,
+                null,
+                null);
 
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoan));
         when(batDongSanRepository.saveAndFlush(any(BatDongSan.class))).thenAnswer(invocation -> {
@@ -298,7 +383,9 @@ class BatDongSanDangTinServiceTest {
                 new BigDecimal("1000000000"),
                 null,
                 null,
-                List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)));
+                List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
+                null,
+                null);
 
         assertThrows(BadRequestException.class,
                 () -> batDongSanDangTinService.createBatDongSan(principal, requestKhongKhachHang));

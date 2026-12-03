@@ -48,19 +48,19 @@ INSERT INTO tai_khoan (id, ten_dang_nhap, nhan_vien_id, khach_hang_id) VALUES
   (205, 'kh205', NULL, 205),
   (211, 'kh211', NULL, 211);
 
-INSERT INTO bat_dong_san (id, ma_bds, khach_hang_id, loai_bds, dia_chi, vi_tri, huong, dien_tich, gia, phap_ly, tinh_trang, ngay_dang, ghi_chu) VALUES
-  (301, 'BDS301', 201, 'DAT', 'Lô 12 đường Nguyễn Chí Thanh, quận Đống Đa, Hà Nội', 'TRUNG_TAM', 'DONG', 80, 2400000000, 'Sổ đỏ chính chủ', 'DA_BAN', '2026-05-20', 'Gần công viên'),
-  (302, 'BDS302', 202, 'NHA_O', 'Số 8 đường Phạm Văn Đồng, TP. Thủ Đức, TP. Hồ Chí Minh', 'NGOAI_O', 'TAY', 120, 3600000000, 'Sổ hồng riêng', 'DA_BAN', '2026-05-28', 'Nhà 3 tầng'),
-  (303, 'BDS303', 203, 'DAT', 'Lô B5 khu đô thị Hòa Xuân, quận Cẩm Lệ, Đà Nẵng', 'NGOAI_O', 'NAM', 150, 1800000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-07-15', 'Đường 10,5m'),
-  (304, 'BDS304', 204, 'NHA_O', 'Số 22 đường Hai Bà Trưng, quận Ninh Kiều, Cần Thơ', 'TRUNG_TAM', 'BAC', 65, 4550000000, 'Sổ hồng riêng', 'CO_SAN', '2026-08-05', 'Mặt tiền kinh doanh'),
-  (305, 'BDS305', 205, 'DAT', 'Lô 3 đường Lê Hồng Phong, quận Ngô Quyền, Hải Phòng', 'TRUNG_TAM', 'DONG_NAM', 100, 5000000000, 'Sổ đỏ chính chủ', 'DA_BAN', '2026-06-10', NULL),
-  (306, 'BDS306', 201, 'NHA_O', 'Số 31 đường Tố Hữu, quận Hà Đông, Hà Nội', 'NGOAI_O', 'TAY_BAC', 90, 2700000000, 'Hợp đồng mua bán', 'CO_SAN', '2026-08-22', 'Nhà mới xây'),
-  (307, 'BDS307', 202, 'DAT', 'Thửa 45 xã Phước Kiển, huyện Nhà Bè, TP. Hồ Chí Minh', 'NGOAI_O', 'DONG_BAC', 200, 2400000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-09-02', NULL),
-  (308, 'BDS308', 203, 'NHA_O', 'Số 17 đường Nguyễn Văn Linh, quận Hải Châu, Đà Nẵng', 'TRUNG_TAM', 'TAY_NAM', 75, 3900000000, 'Sổ hồng riêng', 'CO_SAN', '2026-09-18', 'Gần biển'),
-  (309, 'BDS309', 210, 'DAT', 'Lô 9 đường Võ Văn Kiệt, quận 5, TP. Hồ Chí Minh', 'TRUNG_TAM', 'NAM', 60, 3000000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-07-01', NULL),
-  (310, 'BDS310', 210, 'NHA_O', 'Số 14 đường Nguyễn Duy Trinh, TP. Thủ Đức, TP. Hồ Chí Minh', 'NGOAI_O', 'DONG', 110, 3300000000, 'Sổ hồng riêng', 'DA_BAN', '2026-07-20', NULL),
-  (311, 'BDS311', 204, 'DAT', 'Lô 21 khu vực Ô Môn, quận Ô Môn, Cần Thơ', 'NGOAI_O', 'BAC', 130, 1560000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-10-05', NULL),
-  (312, 'BDS312', 205, 'NHA_O', 'Số 5 đường Điện Biên Phủ, quận Hồng Bàng, Hải Phòng', 'TRUNG_TAM', 'DONG', 55, 3850000000, 'Sổ hồng riêng', 'CO_SAN', '2026-10-12', 'Nhà 4 tầng');
+INSERT INTO bat_dong_san (id, ma_bds, khach_hang_id, loai_bds, dia_chi, vi_do, kinh_do, vi_tri, huong, dien_tich, gia, phap_ly, tinh_trang, ngay_dang, ghi_chu) VALUES
+  (301, 'BDS301', 201, 'DAT', 'Lô 12 đường Nguyễn Chí Thanh, quận Đống Đa, Hà Nội', 21.0225600, 105.8096400, 'TRUNG_TAM', 'DONG', 80, 2400000000, 'Sổ đỏ chính chủ', 'DA_BAN', '2026-05-20', 'Gần công viên'),
+  (302, 'BDS302', 202, 'NHA_O', 'Số 8 đường Phạm Văn Đồng, TP. Thủ Đức, TP. Hồ Chí Minh', 10.8245200, 106.7176400, 'NGOAI_O', 'TAY', 120, 3600000000, 'Sổ hồng riêng', 'DA_BAN', '2026-05-28', 'Nhà 3 tầng'),
+  (303, 'BDS303', 203, 'DAT', 'Lô B5 khu đô thị Hòa Xuân, quận Cẩm Lệ, Đà Nẵng', 16.0128500, 108.2219200, 'NGOAI_O', 'NAM', 150, 1800000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-07-15', 'Đường 10,5m'),
+  (304, 'BDS304', 204, 'NHA_O', 'Số 22 đường Hai Bà Trưng, quận Ninh Kiều, Cần Thơ', 10.0341800, 105.7881400, 'TRUNG_TAM', 'BAC', 65, 4550000000, 'Sổ hồng riêng', 'CO_SAN', '2026-08-05', 'Mặt tiền kinh doanh'),
+  (305, 'BDS305', 205, 'DAT', 'Lô 3 đường Lê Hồng Phong, quận Ngô Quyền, Hải Phòng', 20.8449100, 106.6967200, 'TRUNG_TAM', 'DONG_NAM', 100, 5000000000, 'Sổ đỏ chính chủ', 'DA_BAN', '2026-06-10', NULL),
+  (306, 'BDS306', 201, 'NHA_O', 'Số 31 đường Tố Hữu, quận Hà Đông, Hà Nội', 20.9855200, 105.7768100, 'NGOAI_O', 'TAY_BAC', 90, 2700000000, 'Hợp đồng mua bán', 'CO_SAN', '2026-08-22', 'Nhà mới xây'),
+  (307, 'BDS307', 202, 'DAT', 'Thửa 45 xã Phước Kiển, huyện Nhà Bè, TP. Hồ Chí Minh', 10.7082400, 106.7045300, 'NGOAI_O', 'DONG_BAC', 200, 2400000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-09-02', NULL),
+  (308, 'BDS308', 203, 'NHA_O', 'Số 17 đường Nguyễn Văn Linh, quận Hải Châu, Đà Nẵng', 16.0604200, 108.2156800, 'TRUNG_TAM', 'TAY_NAM', 75, 3900000000, 'Sổ hồng riêng', 'CO_SAN', '2026-09-18', 'Gần biển'),
+  (309, 'BDS309', 210, 'DAT', 'Lô 9 đường Võ Văn Kiệt, quận 5, TP. Hồ Chí Minh', 10.7519800, 106.6789200, 'TRUNG_TAM', 'NAM', 60, 3000000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-07-01', NULL),
+  (310, 'BDS310', 210, 'NHA_O', 'Số 14 đường Nguyễn Duy Trinh, TP. Thủ Đức, TP. Hồ Chí Minh', 10.7903400, 106.7841500, 'NGOAI_O', 'DONG', 110, 3300000000, 'Sổ hồng riêng', 'DA_BAN', '2026-07-20', NULL),
+  (311, 'BDS311', 204, 'DAT', 'Lô 21 khu vực Ô Môn, quận Ô Môn, Cần Thơ', NULL, NULL, 'NGOAI_O', 'BAC', 130, 1560000000, 'Sổ đỏ chính chủ', 'CO_SAN', '2026-10-05', NULL),
+  (312, 'BDS312', 205, 'NHA_O', 'Số 5 đường Điện Biên Phủ, quận Hồng Bàng, Hải Phòng', NULL, NULL, 'TRUNG_TAM', 'DONG', 55, 3850000000, 'Sổ hồng riêng', 'CO_SAN', '2026-10-12', 'Nhà 4 tầng');
 
 INSERT INTO hinh_anh_bds (bat_dong_san_id, duong_dan, thu_tu) VALUES
   (301, '/uploads/bds/301-1.jpg', 0),
