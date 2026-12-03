@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -137,6 +138,37 @@ class NhuCauKhachHangControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(nhuCauKhachHangService, never()).resubmitNhuCau(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void shouldDeleteNhuCauWhenKhachHangRequests() throws Exception {
+        mockMvc.perform(delete(URL_GUI_LAI, 42L).with(user("ROLE_KHACH_HANG")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.message", is("Xóa nhu cầu thành công")));
+
+        verify(nhuCauKhachHangService).deleteNhuCau(1L, 42L);
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenNhanVienOrAdminDeletesNhuCau() throws Exception {
+        mockMvc.perform(delete(URL_GUI_LAI, 42L).with(user("ROLE_NHAN_VIEN")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success", is(false)));
+        mockMvc.perform(delete(URL_GUI_LAI, 42L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success", is(false)));
+
+        verify(nhuCauKhachHangService, never()).deleteNhuCau(anyLong(), anyLong());
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenChuaDangNhapDeletesNhuCau() throws Exception {
+        mockMvc.perform(delete(URL_GUI_LAI, 42L))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success", is(false)));
+
+        verifyNoInteractions(nhuCauKhachHangService);
     }
 
     @Test

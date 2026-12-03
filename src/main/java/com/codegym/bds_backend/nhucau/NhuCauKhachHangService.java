@@ -93,6 +93,18 @@ public class NhuCauKhachHangService {
         return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
     }
 
+    @Transactional
+    public void deleteNhuCau(Long taiKhoanId, Long nhuCauId) {
+        KhachHang khachHang = findKhachHangCuaTaiKhoan(taiKhoanId);
+        NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(nhuCauId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy nhu cầu"));
+        if (!nhuCau.getKhachHang().getId().equals(khachHang.getId())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Bạn chỉ được xóa nhu cầu của chính mình");
+        }
+        nhuCauRepository.delete(nhuCau);
+        log.info("Tài khoản id={} xóa nhu cầu {}", taiKhoanId, nhuCau.getMaNc());
+    }
+
     private KhachHang findKhachHangCuaTaiKhoan(Long taiKhoanId) {
         KhachHang khachHang = findTaiKhoanHopLe(taiKhoanId).getKhachHang();
         if (khachHang == null) {
