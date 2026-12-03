@@ -1,6 +1,11 @@
 package com.codegym.bds_backend.giaodich;
 
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,4 +20,62 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
     @Query("SELECT COUNT(gd) > 0 FROM GiaoDich gd "
             + "WHERE gd.khMua.id = :khachHangId OR gd.khBan.id = :khachHangId")
     boolean existsByKhachHangId(@Param("khachHangId") Long khachHangId);
+
+    /**
+     * Transaction list, newest first. Native on purpose, like ThongKeRepository: only giao_dich is filtered on
+     * deleted_at, so soft-deleted staff, customers and properties keep their codes and names in the history
+     * and can still be searched (Q10). Pass an unsorted Pageable; the order is fixed in the query.
+     *
+     * @param pattern lower-case LIKE pattern escaped with '!', or null to list everything
+     */
+    @Query(value = """
+            SELECT g.id AS id, g.ma_gd AS maGd, g.mo_ta AS moTa,
+                   nv.id AS nhanVienId, nv.ma_nv AS maNv, nv.ho_ten AS tenNhanVien,
+                   km.id AS benMuaId, km.ma_kh AS maKhMua, km.ho_ten AS tenBenMua,
+                   kb.id AS benBanId, kb.ma_kh AS maKhBan, kb.ho_ten AS tenBenBan,
+                   b.id AS batDongSanId, b.ma_bds AS maBds,
+                   g.so_tien AS soTien, g.ngay_gd AS ngayGd, g.ty_le_hoa_hong AS tyLeHoaHong,
+                   g.tinh_trang AS tinhTrang
+            FROM giao_dich g
+            LEFT JOIN nhan_vien nv ON nv.id = g.nhan_vien_id
+            LEFT JOIN khach_hang km ON km.id = g.kh_mua_id
+            LEFT JOIN khach_hang kb ON kb.id = g.kh_ban_id
+            LEFT JOIN bat_dong_san b ON b.id = g.bat_dong_san_id
+            WHERE g.deleted_at IS NULL
+              AND (:pattern IS NULL
+                   OR LOWER(g.ma_gd) LIKE :pattern ESCAPE '!'
+                   OR LOWER(nv.ma_nv) LIKE :pattern ESCAPE '!'
+                   OR LOWER(nv.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(km.ma_kh) LIKE :pattern ESCAPE '!'
+                   OR LOWER(km.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(kb.ma_kh) LIKE :pattern ESCAPE '!'
+                   OR LOWER(kb.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(b.ma_bds) LIKE :pattern ESCAPE '!')
+            ORDER BY g.ngay_gd DESC, g.id DESC
+            """,
+            countQuery = """
+            SELECT COUNT(*)
+            FROM giao_dich g
+            LEFT JOIN nhan_vien nv ON nv.id = g.nhan_vien_id
+            LEFT JOIN khach_hang km ON km.id = g.kh_mua_id
+            LEFT JOIN khach_hang kb ON kb.id = g.kh_ban_id
+            LEFT JOIN bat_dong_san b ON b.id = g.bat_dong_san_id
+            WHERE g.deleted_at IS NULL
+              AND (:pattern IS NULL
+                   OR LOWER(g.ma_gd) LIKE :pattern ESCAPE '!'
+                   OR LOWER(nv.ma_nv) LIKE :pattern ESCAPE '!'
+                   OR LOWER(nv.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(km.ma_kh) LIKE :pattern ESCAPE '!'
+                   OR LOWER(km.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(kb.ma_kh) LIKE :pattern ESCAPE '!'
+                   OR LOWER(kb.ho_ten) LIKE :pattern ESCAPE '!'
+                   OR LOWER(b.ma_bds) LIKE :pattern ESCAPE '!')
+            """,
+            nativeQuery = true)
+    Page<GiaoDichListRow> searchList(@Param("pattern") String pattern, Pageable pageable);
+
+    /** Loads a transaction with a row lock, so a concurrent status change cannot slip past the delete checks. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT gd FROM GiaoDich gd WHERE gd.id = :id")
+    Optional<GiaoDich> findByIdForUpdate(@Param("id") Long id);
 }
