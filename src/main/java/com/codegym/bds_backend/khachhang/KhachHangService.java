@@ -148,15 +148,13 @@ public class KhachHangService {
             }
         }
 
-        String effectiveSoCccd = kh.getSoCccd();
-        if (effectiveSoCccd == null && request.soCccd() != null) {
-            if (khachHangRepository.countSoCccdIncludingDeleted(request.soCccd(), id) > 0) {
-                throw BusinessException.fieldConflict("soCccd", "Số CCCD đã tồn tại");
-            }
-            effectiveSoCccd = request.soCccd();
-        }
-        if (request.laKhBan() && effectiveSoCccd == null) {
+        String newSoCccd = request.soCccd();
+        if (request.laKhBan() && newSoCccd == null) {
             throw BadRequestException.fieldError("soCccd", MSG_KHACH_BAN_CAN_CCCD);
+        }
+        if (newSoCccd != null && !newSoCccd.equals(kh.getSoCccd())
+                && khachHangRepository.countSoCccdIncludingDeleted(newSoCccd, id) > 0) {
+            throw BusinessException.fieldConflict("soCccd", "Số CCCD đã tồn tại");
         }
 
         boolean vuaBatKhachBan = !kh.isLaKhBan() && request.laKhBan();
@@ -171,7 +169,7 @@ public class KhachHangService {
         kh.setDiaChi(request.diaChi());
         kh.setSoDienThoai(request.soDienThoai().trim());
         kh.setEmail(newEmail);
-        kh.setSoCccd(effectiveSoCccd);
+        kh.setSoCccd(newSoCccd);
 
         kh = khachHangRepository.save(kh);
         log.info("Cập nhật thông tin khách hàng thành công, id: {}", id);

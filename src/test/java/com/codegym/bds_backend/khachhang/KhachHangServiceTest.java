@@ -310,7 +310,7 @@ class KhachHangServiceTest {
     }
 
     @Test
-    void shouldUpdateKhachHangAndKeepSoCccdUnchangedAndApproveWhenEnablingSeller() {
+    void shouldUpdateKhachHangIncludingSoCccdAndApproveWhenEnablingSeller() {
         KhachHang kh = sampleKhachHang(12L);
         kh.setLaKhBan(false);
         kh.setTrangThaiDuyet(TrangThaiDuyet.CHO_DUYET);
@@ -319,6 +319,7 @@ class KhachHangServiceTest {
         when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
         when(khachHangRepository.existsByEmailIgnoreCaseAndIdNot("moi@example.com", 12L)).thenReturn(false);
         when(nhanVienRepository.existsEmailIgnoreCaseIncludingDeleted("moi@example.com")).thenReturn(false);
+        when(khachHangRepository.countSoCccdIncludingDeleted("009999999999", 12L)).thenReturn(0L);
         when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateKhachHangRequest req = new UpdateKhachHangRequest(
@@ -330,8 +331,41 @@ class KhachHangServiceTest {
         assertEquals("Nguyễn Văn Bình", res.hoTen());
         assertEquals("0988777666", res.soDienThoai());
         assertEquals("moi@example.com", res.email());
-        assertEquals("001234567890", res.soCccd());
+        assertEquals("009999999999", res.soCccd());
         assertEquals(TrangThaiDuyet.DA_DUYET, res.trangThaiDuyet());
+    }
+
+    @Test
+    void shouldAllowClearingSoCccdWhenUpdatingBuyerOnly() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", "an@example.com", null);
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertNull(res.soCccd());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenClearingSoCccdForSellerOnUpdate() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", false, true, null, null, null, "0912345678", "an@example.com", null);
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        assertEquals("Khách bán cần có số CCCD", ex.getErrors().get(0).message());
     }
 
     @Test
