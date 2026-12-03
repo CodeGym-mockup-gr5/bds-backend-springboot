@@ -12,6 +12,8 @@ import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
+import com.codegym.bds_backend.nhucau.NhuCau;
+import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -80,6 +82,22 @@ final class GiaoDichTestData {
         bds.setNgayDang(LocalDate.of(2099, 1, 1));
         entityManager.persist(bds);
         return bds;
+    }
+
+    /** Demand matching the default test property: house, centre, 60 to 100 m2, 1.5 to 2.5 billion. */
+    NhuCau nhuCau(String maNc, KhachHang khachHang, TrangThaiNhuCau trangThai) {
+        NhuCau nhuCau = new NhuCau();
+        nhuCau.setMaNc(maNc);
+        nhuCau.setKhachHang(khachHang);
+        nhuCau.setLoaiBds(LoaiBds.NHA_O);
+        nhuCau.setViTri(ViTri.TRUNG_TAM);
+        nhuCau.setDienTichMin(new BigDecimal("60"));
+        nhuCau.setDienTichMax(new BigDecimal("100"));
+        nhuCau.setGiaMin(1_500_000_000L);
+        nhuCau.setGiaMax(2_500_000_000L);
+        nhuCau.setTrangThai(trangThai);
+        entityManager.persist(nhuCau);
+        return nhuCau;
     }
 
     GiaoDich giaoDich(String maGd, LocalDate ngayGd, NhanVien nhanVien, KhachHang benMua, KhachHang benBan,

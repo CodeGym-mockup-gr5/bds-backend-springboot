@@ -15,7 +15,6 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhucau.NhuCau;
 import com.codegym.bds_backend.nhucau.NhuCauRepository;
 import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
-import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -65,9 +64,9 @@ public class GoiYBatDongSanService {
 
         List<BatDongSan> ungVien = batDongSanRepository.findAll(
                 GoiYBatDongSanSpecifications.filterBatDongSanSoBo(nhuCau));
-        DuLieuNhuCauChamDiem duLieuNhuCau = toDuLieuChamDiem(nhuCau);
+        DuLieuNhuCauChamDiem duLieuNhuCau = DuLieuNhuCauChamDiem.from(nhuCau);
         List<BdsDaChamDiem> goiY = ungVien.stream()
-                .map(bds -> ChamDiemGoiY.scoreBatDongSan(duLieuNhuCau, toDuLieuChamDiem(bds))
+                .map(bds -> ChamDiemGoiY.scoreBatDongSan(duLieuNhuCau, DuLieuBdsChamDiem.from(bds))
                         .map(ketQua -> new BdsDaChamDiem(bds, ketQua)))
                 .flatMap(Optional::stream)
                 .sorted(THU_TU_GOI_Y)
@@ -120,19 +119,6 @@ public class GoiYBatDongSanService {
             result.putIfAbsent(hinhAnh.getBatDongSan().getId(), hinhAnh.getDuongDan());
         }
         return result;
-    }
-
-    private static DuLieuNhuCauChamDiem toDuLieuChamDiem(NhuCau nhuCau) {
-        return new DuLieuNhuCauChamDiem(nhuCau.getViTri(), nhuCau.getDienTichMin(), nhuCau.getDienTichMax(),
-                toBigDecimal(nhuCau.getGiaMin()), toBigDecimal(nhuCau.getGiaMax()));
-    }
-
-    private static DuLieuBdsChamDiem toDuLieuChamDiem(BatDongSan bds) {
-        return new DuLieuBdsChamDiem(bds.getViTri(), bds.getDienTich(), bds.getGia());
-    }
-
-    private static BigDecimal toBigDecimal(Long giaTri) {
-        return giaTri == null ? null : BigDecimal.valueOf(giaTri);
     }
 
     private record BdsDaChamDiem(BatDongSan bds, KetQuaChamDiem ketQua) {
