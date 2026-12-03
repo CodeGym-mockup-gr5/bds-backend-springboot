@@ -2,10 +2,12 @@ package com.codegym.bds_backend.giaodich;
 
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
-import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
+import com.codegym.bds_backend.giaodich.dto.GoiYGiaoDichRequest;
+import com.codegym.bds_backend.giaodich.dto.GoiYGiaoDichResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -34,6 +36,7 @@ public class GiaoDichController {
     static final String MSG_SUA_THANH_CONG = "Cập nhật giao dịch thành công";
 
     private final GiaoDichService giaoDichService;
+    private final GoiYGiaoDichService goiYGiaoDichService;
 
     @Operation(
             summary = "Xem danh sách giao dịch",
@@ -45,6 +48,20 @@ public class GiaoDichController {
     public ApiResponse<PageResponse<GiaoDichListItemResponse>> searchGiaoDich(
             @Valid @ParameterObject GiaoDichSearchRequest request) {
         return ApiResponse.ok(giaoDichService.searchGiaoDich(request));
+    }
+
+    @Operation(
+            summary = "Gợi ý giao dịch",
+            description = "SRS 5.8.5. Danh sách cặp nhu cầu mua và BĐS trên toàn hệ thống, dùng lại bộ chấm điểm "
+                    + "S2-23 (ChamDiemGoiY). Chỉ nhu cầu Đã duyệt, BĐS Có sẵn cùng loại, không thuộc khách của "
+                    + "nhu cầu. Bỏ cặp mà bên mua đã có giao dịch Đang xử lý hoặc Thành công với BĐS đó. "
+                    + "Điểm giảm dần, mặc định 10 dòng mỗi trang. Lọc tùy chọn: loaiBds, viTri (của BĐS), "
+                    + "diemToiThieu (60 đến 100).")
+    @GetMapping("/goi-y")
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
+    public ApiResponse<PageResponse<GoiYGiaoDichResponse>> findGoiYGiaoDich(
+            @Valid @ParameterObject GoiYGiaoDichRequest request) {
+        return ApiResponse.ok(goiYGiaoDichService.findGoiYGiaoDich(request));
     }
 
     @Operation(

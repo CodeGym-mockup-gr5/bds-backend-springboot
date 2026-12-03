@@ -1,7 +1,11 @@
 package com.codegym.bds_backend.giaodich;
 
 import com.codegym.bds_backend.batdongsan.BatDongSan;
+import com.codegym.bds_backend.nhucau.NhuCau;
+import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -112,6 +116,18 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM BatDongSan b WHERE b.maBds = :maBds")
     Optional<BatDongSan> findBatDongSanForUpdate(@Param("maBds") String maBds);
+
+    /**
+     * Approved demands for the transaction suggestions (SRS 5.8.5), with their customer. The inner join also
+     * leaves out demands whose customer was soft-deleted; soft-deleted demands are filtered by NhuCau itself.
+     */
+    @Query("SELECT nc FROM NhuCau nc JOIN FETCH nc.khachHang WHERE nc.trangThai = :trangThai")
+    List<NhuCau> findNhuCauTheoTrangThai(@Param("trangThai") TrangThaiNhuCau trangThai);
+
+    /** Buyer and property pairs that already have a transaction in one of the given statuses. */
+    @Query("SELECT DISTINCT new com.codegym.bds_backend.giaodich.CapMuaBan(gd.khMua.id, gd.batDongSan.id) "
+            + "FROM GiaoDich gd WHERE gd.tinhTrang IN :tinhTrang")
+    List<CapMuaBan> findCapMuaBanTheoTinhTrang(@Param("tinhTrang") Collection<TinhTrangGiaoDich> tinhTrang);
 
     /** E4: once one transaction of a property succeeds, its other transactions in progress fail. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
