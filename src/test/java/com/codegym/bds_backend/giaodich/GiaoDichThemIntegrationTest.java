@@ -16,7 +16,7 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.batdongsan.BatDongSan;
 import com.codegym.bds_backend.batdongsan.TinhTrangBds;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
-import com.codegym.bds_backend.giaodich.dto.CreateGiaoDichRequest;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import jakarta.persistence.EntityManager;
@@ -129,7 +129,7 @@ class GiaoDichThemIntegrationTest {
     void shouldAskForAllRequiredFields() throws Exception {
         mockMvc.perform(taoGiaoDich("{}").with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", is(CreateGiaoDichRequest.MSG_CHUA_NHAP_DU)));
+                .andExpect(jsonPath("$.message", is(GiaoDichRequest.MSG_CHUA_NHAP_DU)));
     }
 
     @Test
@@ -137,7 +137,7 @@ class GiaoDichThemIntegrationTest {
         String body = json(null, benMua.getId(), benBan.getId(), "TBDS-941", "18 tỷ", NGAY, "DANG_XU_LY");
         mockMvc.perform(taoGiaoDich(body).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", is(CreateGiaoDichRequest.MSG_SO_TIEN)));
+                .andExpect(jsonPath("$.message", is(GiaoDichRequest.MSG_SO_TIEN)));
     }
 
     @Test
@@ -176,7 +176,7 @@ class GiaoDichThemIntegrationTest {
                 homNay.plusDays(1).toString(), null);
         mockMvc.perform(taoGiaoDich(tomorrow).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", is(CreateGiaoDichRequest.MSG_NGAY_GD)))
+                .andExpect(jsonPath("$.message", is(GiaoDichRequest.MSG_NGAY_GD)))
                 .andExpect(jsonPath("$.errors[0].field", is("ngayGd")));
     }
 

@@ -11,7 +11,7 @@ import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.LikeEscaper;
 import com.codegym.bds_backend.common.util.MaHienThi;
-import com.codegym.bds_backend.giaodich.dto.CreateGiaoDichRequest;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
@@ -49,10 +49,11 @@ public class GiaoDichService {
     static final String MSG_BEN_MUA_KHONG_HOP_LE = "Bên mua không hợp lệ. Xin mời nhập lại";
     static final String MSG_BEN_BAN_KHONG_HOP_LE = "Bên bán không hợp lệ. Xin mời nhập lại";
     static final String MSG_BDS_KHONG_HOP_LE = "Mã bất động sản không hợp lệ. Xin mời nhập lại";
-    static final String MSG_BDS_DA_BAN = "Bất động sản đã bán, không thể tạo giao dịch mới";
+    static final String MSG_BDS_DA_BAN = "Bất động sản đã bán. Xin mời chọn bất động sản khác";
     static final String MSG_SO_TIEN_DUONG = "Số tiền phải lớn hơn 0. Xin mời nhập lại";
     static final String MSG_NHAN_VIEN_KHONG_HOP_LE = "Nhân viên không hợp lệ. Xin mời chọn lại";
-    static final String MSG_CHI_TAO_CHO_MINH = "Nhân viên chỉ được tạo giao dịch cho chính mình";
+    static final String MSG_CHI_TAO_CHO_MINH = "Chỉ Admin được chọn nhân viên khác cho giao dịch";
+    static final String MSG_KHONG_CO_QUYEN_SUA = "Bạn không có quyền sửa giao dịch này";
 
     private final GiaoDichRepository giaoDichRepository;
     private final GiaoDichMapper giaoDichMapper;
@@ -96,26 +97,97 @@ public class GiaoDichService {
 
     /**
      * SRS 5.8.3. Staff create transactions for themselves; Admin may pick the staff member (A1).
-     * The seller must own the property and the buyer must be an approved buying customer other than the seller.
      * A sold property cannot get a new transaction (D3). When created as Thành công, the property becomes
      * Đã bán and its other transactions in progress fail (E4); the property row is locked meanwhile.
      */
     @Transactional
-    public GiaoDichDetailResponse createGiaoDich(CreateGiaoDichRequest request) {
+    public GiaoDichDetailResponse createGiaoDich(GiaoDichRequest request) {
         NguoiDungNoiBo nguoiDung = xacThucNguoiDungNoiBo();
-        NhanVien nhanVien = chonNhanVienGiaoDich(nguoiDung, request.nhanVienId());
-
-        BatDongSan batDongSan = giaoDichRepository.findBatDongSanForUpdate(request.maBds().trim())
-                .orElseThrow(() -> BadRequestException.fieldError("maBds", MSG_BDS_KHONG_HOP_LE));
+        NhanVien nhanVien = chonNhanVienGiaoDich(nguoiDung, request.nhanVienId(), null);
+        BatDongSan batDongSan = khoaBatDongSan(request.maBds());
         if (batDongSan.getTinhTrang() == TinhTrangBds.DA_BAN) {
             throw BadRequestException.fieldError("maBds", MSG_BDS_DA_BAN);
         }
+
+        GiaoDich giaoDich = new GiaoDich();
+        giaoDich.setNhanVien(nhanVien);
+        ganDuLieu(giaoDich, request, batDongSan);
+        giaoDich.setTinhTrang(request.tinhTrang() == null ? TinhTrangGiaoDich.DANG_XU_LY : request.tinhTrang());
+        GiaoDich saved = giaoDichRepository.saveAndFlush(giaoDich);
+        saved.setMaGd(MaHienThi.format(MaHienThi.GIAO_DICH, saved.getId()));
+
+        if (saved.getTinhTrang() == TinhTrangGiaoDich.THANH_CONG) {
+            banBatDongSan(batDongSan, saved.getId());
+        }
+        giaoDichRepository.flush();
+        log.info("Nhân viên {} tạo giao dịch {} cho BĐS {}", nguoiDung.nhanVienId(), saved.getMaGd(),
+                batDongSan.getMaBds());
+        return getGiaoDich(saved.getId());
+    }
+
+    /**
+     * SRS 5.8.4. Same checks as create. Admin may edit every transaction; staff only their own while it is
+     * in progress (A1, E2), and only Admin may hand it to another staff member. Status rules:
+     * leaving Thành công, or moving a successful transaction to another property, puts the old property back to
+     * Có sẵn (E3); becoming Thành công sells the property and fails its other transactions in progress (E4).
+     * The transaction row and the chosen property row are locked meanwhile.
+     */
+    @Transactional
+    public GiaoDichDetailResponse updateGiaoDich(Long id, GiaoDichRequest request) {
+        NguoiDungNoiBo nguoiDung = xacThucNguoiDungNoiBo();
+        GiaoDich giaoDich = giaoDichRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        // getId() on the lazy reference does not load the row, so a soft-deleted staff member is fine here.
+        NhanVien nhanVienCu = giaoDich.getNhanVien();
+        Long nhanVienCuId = nhanVienCu == null ? null : nhanVienCu.getId();
+        if (!GiaoDichQuyen.coTheSua(nguoiDung.laAdmin(), nguoiDung.nhanVienId(), nhanVienCuId,
+                giaoDich.getTinhTrang())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_KHONG_CO_QUYEN_SUA);
+        }
+        NhanVien nhanVien = chonNhanVienGiaoDich(nguoiDung, request.nhanVienId(), nhanVienCu);
+
+        BatDongSan batDongSanCu = giaoDich.getBatDongSan();
+        BatDongSan batDongSanMoi = khoaBatDongSan(request.maBds());
+        boolean cungBatDongSan = batDongSanMoi.getId().equals(batDongSanCu.getId());
+        boolean daThanhCong = giaoDich.getTinhTrang() == TinhTrangGiaoDich.THANH_CONG;
+        // A sold property is only allowed when it was sold by this very transaction.
+        if (batDongSanMoi.getTinhTrang() == TinhTrangBds.DA_BAN && !(cungBatDongSan && daThanhCong)) {
+            throw BadRequestException.fieldError("maBds", MSG_BDS_DA_BAN);
+        }
+        TinhTrangGiaoDich tinhTrangMoi = request.tinhTrang() == null ? giaoDich.getTinhTrang() : request.tinhTrang();
+
+        giaoDich.setNhanVien(nhanVien);
+        ganDuLieu(giaoDich, request, batDongSanMoi);
+        giaoDich.setTinhTrang(tinhTrangMoi);
+        boolean thanhCongMoi = tinhTrangMoi == TinhTrangGiaoDich.THANH_CONG;
+        if (daThanhCong && (!cungBatDongSan || !thanhCongMoi)) {
+            batDongSanCu.setTinhTrang(TinhTrangBds.CO_SAN);
+        }
+        if (thanhCongMoi && !(daThanhCong && cungBatDongSan)) {
+            banBatDongSan(batDongSanMoi, giaoDich.getId());
+        }
+        giaoDichRepository.flush();
+        log.info("Nhân viên {} sửa giao dịch {}", nguoiDung.nhanVienId(), giaoDich.getMaGd());
+        return getGiaoDich(id);
+    }
+
+    /** Property by code with a row lock; trims the code typed by the user. */
+    private BatDongSan khoaBatDongSan(String maBds) {
+        return giaoDichRepository.findBatDongSanForUpdate(maBds.trim())
+                .orElseThrow(() -> BadRequestException.fieldError("maBds", MSG_BDS_KHONG_HOP_LE));
+    }
+
+    /**
+     * Checks shared by create and edit, then copies the form onto the transaction. The seller must own the
+     * property; the buyer must be a buying customer other than the seller (trangThaiDuyet only concerns the
+     * right to post properties for sale, not buying).
+     */
+    private void ganDuLieu(GiaoDich giaoDich, GiaoDichRequest request, BatDongSan batDongSan) {
         KhachHang benBan = khachHangRepository.findById(request.khBanId())
                 .filter(kh -> batDongSan.getKhachHang() != null
                         && kh.getId().equals(batDongSan.getKhachHang().getId()))
                 .orElseThrow(() -> BadRequestException.fieldError("khBanId", MSG_BEN_BAN_KHONG_HOP_LE));
         KhachHang benMua = khachHangRepository.findById(request.khMuaId())
-                // trangThaiDuyet only concerns the right to post properties for sale, not buying.
                 .filter(KhachHang::isLaKhMua)
                 .filter(kh -> !kh.getId().equals(benBan.getId()))
                 .orElseThrow(() -> BadRequestException.fieldError("khMuaId", MSG_BEN_MUA_KHONG_HOP_LE));
@@ -125,11 +197,8 @@ public class GiaoDichService {
         }
         // Checked against Vietnam's date, not the server's, so early-morning "today" is not rejected on UTC hosts.
         if (request.ngayGd().isAfter(LocalDate.now(MUI_GIO_VN))) {
-            throw BadRequestException.fieldError("ngayGd", CreateGiaoDichRequest.MSG_NGAY_GD);
+            throw BadRequestException.fieldError("ngayGd", GiaoDichRequest.MSG_NGAY_GD);
         }
-
-        GiaoDich giaoDich = new GiaoDich();
-        giaoDich.setNhanVien(nhanVien);
         giaoDich.setKhMua(benMua);
         giaoDich.setKhBan(benBan);
         giaoDich.setBatDongSan(batDongSan);
@@ -137,23 +206,27 @@ public class GiaoDichService {
         giaoDich.setSoTien(soTien);
         giaoDich.setNgayGd(request.ngayGd());
         giaoDich.setTyLeHoaHong(request.tyLeHoaHong());
-        giaoDich.setTinhTrang(request.tinhTrang() == null ? TinhTrangGiaoDich.DANG_XU_LY : request.tinhTrang());
-        GiaoDich saved = giaoDichRepository.saveAndFlush(giaoDich);
-        saved.setMaGd(MaHienThi.format(MaHienThi.GIAO_DICH, saved.getId()));
-
-        if (saved.getTinhTrang() == TinhTrangGiaoDich.THANH_CONG) {
-            batDongSan.setTinhTrang(TinhTrangBds.DA_BAN);
-            giaoDichRepository.markOtherInProgressAsFailed(
-                    batDongSan.getId(), saved.getId(), TinhTrangGiaoDich.DANG_XU_LY, TinhTrangGiaoDich.THAT_BAI);
-        }
-        giaoDichRepository.flush();
-        log.info("Nhân viên {} tạo giao dịch {} cho BĐS {}", nguoiDung.nhanVienId(), saved.getMaGd(),
-                batDongSan.getMaBds());
-        return getGiaoDich(saved.getId());
     }
 
-    private NhanVien chonNhanVienGiaoDich(NguoiDungNoiBo nguoiDung, Long nhanVienId) {
-        if (nhanVienId == null || nhanVienId.equals(nguoiDung.nhanVienId())) {
+    /** E4: the property becomes Đã bán and its other transactions in progress fail. */
+    private void banBatDongSan(BatDongSan batDongSan, Long giaoDichThanhCongId) {
+        batDongSan.setTinhTrang(TinhTrangBds.DA_BAN);
+        giaoDichRepository.markOtherInProgressAsFailed(
+                batDongSan.getId(), giaoDichThanhCongId, TinhTrangGiaoDich.DANG_XU_LY, TinhTrangGiaoDich.THAT_BAI);
+    }
+
+    /**
+     * Staff member of the transaction. Left empty or set to oneself, it stays as it is (create: the signed-in
+     * staff member; edit: the current one). Only Admin may pick someone else (A1).
+     */
+    private NhanVien chonNhanVienGiaoDich(NguoiDungNoiBo nguoiDung, Long nhanVienId, NhanVien hienTai) {
+        if (nhanVienId == null) {
+            return hienTai != null ? hienTai : nhanVienRepository.getReferenceById(nguoiDung.nhanVienId());
+        }
+        if (hienTai != null && nhanVienId.equals(hienTai.getId())) {
+            return hienTai;
+        }
+        if (nhanVienId.equals(nguoiDung.nhanVienId()) && (hienTai == null || nguoiDung.laAdmin())) {
             return nhanVienRepository.getReferenceById(nguoiDung.nhanVienId());
         }
         if (!nguoiDung.laAdmin()) {

@@ -13,11 +13,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * SRS 5.8.3. Messages follow the SRS wording; the money is sent as text so a non-digit value gets the SRS
- * message "Số tiền chỉ được nhập số. Xin mời nhập lại" instead of a generic parse error.
+ * Create (SRS 5.8.3) and edit (SRS 5.8.4) form, which share the same fields and messages. Messages follow the
+ * SRS wording; the money is sent as text so a non-digit value gets the SRS message
+ * "Số tiền chỉ được nhập số. Xin mời nhập lại" instead of a generic parse error.
  */
-@Schema(description = "Thêm giao dịch (SRS 5.8.3)")
-public record CreateGiaoDichRequest(
+@Schema(description = "Thêm hoặc sửa giao dịch (SRS 5.8.3, 5.8.4)")
+public record GiaoDichRequest(
         @Schema(description = "Chỉ Admin được chọn nhân viên giao dịch. Bỏ trống thì là người đang đăng nhập.",
                 example = "102")
         Long nhanVienId,
