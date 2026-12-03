@@ -74,6 +74,29 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
             nativeQuery = true)
     Page<GiaoDichListRow> searchList(@Param("pattern") String pattern, Pageable pageable);
 
+    /**
+     * Transaction detail (SRS 5.8.2). Native for the same reason as {@link #searchList}: only giao_dich is
+     * filtered on deleted_at, so soft-deleted staff, customers and the property still show their information.
+     */
+    @Query(value = """
+            SELECT g.id AS id, g.ma_gd AS maGd, g.mo_ta AS moTa,
+                   nv.id AS nhanVienId, nv.ma_nv AS maNv, nv.ho_ten AS tenNhanVien,
+                   km.id AS benMuaId, km.ma_kh AS maKhMua, km.ho_ten AS tenBenMua,
+                   kb.id AS benBanId, kb.ma_kh AS maKhBan, kb.ho_ten AS tenBenBan,
+                   b.id AS batDongSanId, b.ma_bds AS maBds,
+                   g.so_tien AS soTien, g.ngay_gd AS ngayGd, g.ty_le_hoa_hong AS tyLeHoaHong,
+                   g.tinh_trang AS tinhTrang,
+                   b.loai_bds AS loaiBds, b.dia_chi AS diaChi, b.vi_tri AS viTri, b.huong AS huong,
+                   b.dien_tich AS dienTich, b.ghi_chu AS ghiChu, b.tinh_trang AS tinhTrangBds
+            FROM giao_dich g
+            LEFT JOIN nhan_vien nv ON nv.id = g.nhan_vien_id
+            LEFT JOIN khach_hang km ON km.id = g.kh_mua_id
+            LEFT JOIN khach_hang kb ON kb.id = g.kh_ban_id
+            LEFT JOIN bat_dong_san b ON b.id = g.bat_dong_san_id
+            WHERE g.id = :id AND g.deleted_at IS NULL
+            """, nativeQuery = true)
+    Optional<GiaoDichDetailRow> findDetailById(@Param("id") Long id);
+
     /** Loads a transaction with a row lock, so a concurrent status change cannot slip past the delete checks. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT gd FROM GiaoDich gd WHERE gd.id = :id")

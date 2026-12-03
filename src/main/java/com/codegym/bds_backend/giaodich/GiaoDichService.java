@@ -7,6 +7,7 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.LikeEscaper;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
 import com.codegym.bds_backend.nhanvien.NhanVien;
@@ -55,6 +56,19 @@ public class GiaoDichService {
                         nguoiDung.nhanVienId(),
                         row.getNhanVienId(),
                         row.getTinhTrang() == null ? null : TinhTrangGiaoDich.valueOf(row.getTinhTrang())))));
+    }
+
+    /** SRS 5.8.2. The coTheSua and coTheXoa flags follow GiaoDichQuyen for the signed-in staff member. */
+    public GiaoDichDetailResponse getGiaoDich(Long id) {
+        NguoiDungNoiBo nguoiDung = xacThucNguoiDungNoiBo();
+        GiaoDichDetailRow row = giaoDichRepository.findDetailById(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        TinhTrangGiaoDich tinhTrang = row.getTinhTrang() == null ? null
+                : TinhTrangGiaoDich.valueOf(row.getTinhTrang());
+        return giaoDichMapper.toDetailResponse(
+                row,
+                GiaoDichQuyen.coTheSua(nguoiDung.laAdmin(), nguoiDung.nhanVienId(), row.getNhanVienId(), tinhTrang),
+                GiaoDichQuyen.coTheXoa(nguoiDung.laAdmin(), nguoiDung.nhanVienId(), row.getNhanVienId(), tinhTrang));
     }
 
     /** Soft delete (Q10, A2). A successful transaction can never be deleted. */
