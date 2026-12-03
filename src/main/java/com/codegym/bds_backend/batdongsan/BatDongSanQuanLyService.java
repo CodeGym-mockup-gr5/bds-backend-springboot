@@ -1,0 +1,182 @@
+package com.codegym.bds_backend.batdongsan;
+
+import com.codegym.bds_backend.auth.TaiKhoan;
+import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLyItemResponse;
+import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
+import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.exception.BusinessException;
+import com.codegym.bds_backend.common.exception.NotFoundException;
+import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.common.util.MaHienThi;
+import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
+import com.codegym.bds_backend.khachhang.KhachHang;
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BatDongSanQuanLyService {
+
+    static final String MSG_KHONG_TIM_THAY = "Không tìm thấy bất động sản";
+    static final String MSG_KHONG_THE_XOA_DA_BAN = "Không thể xóa bất động sản đã bán";
+    static final String MSG_DANG_CO_GIAO_DICH = "Không thể xóa bất động sản đang có giao dịch xử lý";
+    static final String MSG_DA_CO_LICH_SU_GIAO_DICH = "Không thể xóa bất động sản đã có lịch sử giao dịch";
+    static final String MSG_SAP_XEP = "Tiêu chí sắp xếp không hợp lệ";
+
+    private static final Set<String> SORTABLE_FIELDS = Set.of("ngayDang", "id", "maBds", "tinhTrang");
+    private static final String DEFAULT_SORT_FIELD = "ngayDang";
+    private static final String ID_FIELD = "id";
+    private static final int KEEP_TRAILING_EMPTY_PARTS = -1;
+
+    private final BatDongSanRepository batDongSanRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
+    private final BatDongSanProperties batDongSanProperties;
+
+    public PageResponse<BatDongSanQuanLyItemResponse> findDanhSachBatDongSanQuanLy(
+            Long taiKhoanId, BatDongSanQuanLySearchRequest request) {
+        kiemTraTaiKhoanNoiBoConHieuLuc(taiKhoanId);
+        BatDongSanQuanLySearchRequest effectiveRequest = request != null
+                ? request
+                : new BatDongSanQuanLySearchRequest(null, null, null, null, null, null);
+        Pageable pageable = taoPageable(effectiveRequest);
+
+        Page<BatDongSanQuanLyItemResponse> page = batDongSanRepository
+                .findAll(BatDongSanSpecifications.filterBatDongSanQuanLy(effectiveRequest), pageable)
+                .map(BatDongSanQuanLyService::toQuanLyItemResponse);
+
+        log.info("Tài khoản id={} xem danh sách bất động sản quản trị ({} kết quả)",
+                taiKhoanId, page.getTotalElements());
+        return PageResponse.of(page);
+    }
+
+    @Transactional
+    public void deleteBatDongSan(Long taiKhoanId, Long id) {
+        kiemTraTaiKhoanAdminConHieuLuc(taiKhoanId);
+        BatDongSan bds = batDongSanRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        if (bds.getTinhTrang() == TinhTrangBds.DA_BAN) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_KHONG_THE_XOA_DA_BAN);
+        }
+        if (batDongSanRepository.existsGiaoDichByBatDongSanIdAndTinhTrang(id, TinhTrangGiaoDich.DANG_XU_LY)) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_DANG_CO_GIAO_DICH);
+        }
+        if (batDongSanRepository.existsGiaoDichByBatDongSanId(id)) {
+            throw new BusinessException(HttpStatus.CONFLICT, MSG_DA_CO_LICH_SU_GIAO_DICH);
+        }
+        int soDongDaXoa = batDongSanRepository.softDeleteById(id, LocalDateTime.now());
+        if (soDongDaXoa == 0) {
+            throw new NotFoundException(MSG_KHONG_TIM_THAY);
+        }
+        log.info("Tài khoản Admin id={} xóa mềm bất động sản id={} (mã={})",
+                taiKhoanId, id, resolveMaBds(bds));
+    }
+
+    private TaiKhoan kiemTraTaiKhoanNoiBoConHieuLuc(Long taiKhoanId) {
+        if (taiKhoanId == null) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
+        }
+        TaiKhoan taiKhoan = taiKhoanRepository
+                .findWithChuSoHuuById(taiKhoanId)
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại hoặc không còn hiệu lực"));
+        if (taiKhoan.isBiKhoa()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa");
+        }
+        if (taiKhoan.getNhanVien() == null) {
+            throw new BusinessException(
+                    HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
+        }
+        return taiKhoan;
+    }
+
+    private void kiemTraTaiKhoanAdminConHieuLuc(Long taiKhoanId) {
+        TaiKhoan taiKhoan = kiemTraTaiKhoanNoiBoConHieuLuc(taiKhoanId);
+        if (!taiKhoan.getNhanVien().isLaAdmin()) {
+            throw new BusinessException(
+                    HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
+        }
+    }
+
+    private static BatDongSanQuanLyItemResponse toQuanLyItemResponse(BatDongSan bds) {
+        KhachHang khachHang = bds.getKhachHang();
+        Long khachHangId = khachHang != null ? khachHang.getId() : null;
+        String maKh = resolveMaKh(khachHang);
+        String tenChuSoHuu = khachHang != null ? khachHang.getHoTen() : null;
+        return new BatDongSanQuanLyItemResponse(
+                bds.getId(),
+                resolveMaBds(bds),
+                khachHangId,
+                maKh,
+                tenChuSoHuu,
+                bds.getTinhTrang(),
+                bds.getNgayDang());
+    }
+
+    private static String resolveMaBds(BatDongSan bds) {
+        if (StringUtils.hasText(bds.getMaBds())) {
+            return bds.getMaBds().trim();
+        }
+        return bds.getId() != null ? MaHienThi.format(MaHienThi.BAT_DONG_SAN, bds.getId()) : null;
+    }
+
+    private static String resolveMaKh(KhachHang khachHang) {
+        if (khachHang == null) {
+            return null;
+        }
+        if (StringUtils.hasText(khachHang.getMaKh())) {
+            return khachHang.getMaKh().trim();
+        }
+        return khachHang.getId() != null ? MaHienThi.format(MaHienThi.KHACH_HANG, khachHang.getId()) : null;
+    }
+
+    private Pageable taoPageable(BatDongSanQuanLySearchRequest request) {
+        int page = request.page() == null ? 0 : request.page();
+        int size = request.size() == null ? batDongSanProperties.defaultPageSize() : request.size();
+        if (page < 0) {
+            throw BadRequestException.fieldError("page", "Số trang phải lớn hơn hoặc bằng 0");
+        }
+        if (size < 1 || size > batDongSanProperties.pageMaxSize()) {
+            throw BadRequestException.fieldError(
+                    "size", "Kích thước trang tối đa là " + batDongSanProperties.pageMaxSize());
+        }
+        return PageRequest.of(page, size, buildSort(request.sort()));
+    }
+
+    private Sort buildSort(String sortParam) {
+        Sort tieBreaker = Sort.by(Sort.Direction.DESC, ID_FIELD);
+        if (!StringUtils.hasText(sortParam)) {
+            return Sort.by(Sort.Direction.DESC, DEFAULT_SORT_FIELD).and(tieBreaker);
+        }
+        String[] parts = sortParam.split(",", KEEP_TRAILING_EMPTY_PARTS);
+        String field = parts[0].trim();
+        if (parts.length > 2 || !SORTABLE_FIELDS.contains(field)) {
+            throw BadRequestException.fieldError("sort", MSG_SAP_XEP);
+        }
+        Sort.Direction direction = parts.length == 2 ? parseDirection(parts[1]) : Sort.Direction.ASC;
+        Sort sort = Sort.by(direction, field);
+        return ID_FIELD.equals(field) ? sort : sort.and(tieBreaker);
+    }
+
+    private Sort.Direction parseDirection(String value) {
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "asc" -> Sort.Direction.ASC;
+            case "desc" -> Sort.Direction.DESC;
+            default -> throw BadRequestException.fieldError("sort", MSG_SAP_XEP);
+        };
+    }
+}

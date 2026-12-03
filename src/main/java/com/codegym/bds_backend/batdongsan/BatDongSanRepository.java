@@ -1,5 +1,6 @@
 package com.codegym.bds_backend.batdongsan;
 
+import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -40,4 +41,18 @@ public interface BatDongSanRepository
             @Param("khachHangId") Long khachHangId,
             @Param("tinhTrang") TinhTrangBds tinhTrang,
             @Param("deletedAt") LocalDateTime deletedAt);
+
+    @Query("SELECT COUNT(g) > 0 FROM GiaoDich g "
+            + "WHERE g.batDongSan.id = :batDongSanId AND g.tinhTrang = :tinhTrang")
+    boolean existsGiaoDichByBatDongSanIdAndTinhTrang(
+            @Param("batDongSanId") Long batDongSanId,
+            @Param("tinhTrang") TinhTrangGiaoDich tinhTrang);
+
+    @Query("SELECT COUNT(g) > 0 FROM GiaoDich g WHERE g.batDongSan.id = :batDongSanId")
+    boolean existsGiaoDichByBatDongSanId(@Param("batDongSanId") Long batDongSanId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE BatDongSan b SET b.deletedAt = :deletedAt "
+            + "WHERE b.id = :id AND b.deletedAt IS NULL")
+    int softDeleteById(@Param("id") Long id, @Param("deletedAt") LocalDateTime deletedAt);
 }
