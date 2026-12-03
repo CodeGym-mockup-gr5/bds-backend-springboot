@@ -81,7 +81,7 @@ public class GoiYBatDongSanService {
         return goiY.stream()
                 .map(item -> new GoiYBatDongSanResponse(
                         batDongSanMapper.toListItemResponse(item.bds(), anhDaiDien.get(item.bds().getId()),
-                                canViewChuSoHuu(item.bds(), laNoiBo, khachHangDangNhapId)),
+                                canViewChuSoHuu(item.bds(), laNoiBo, khachHangDangNhapId), laNoiBo),
                         item.ketQua().diemPhuHop(),
                         item.ketQua().lyDo()))
                 .toList();
