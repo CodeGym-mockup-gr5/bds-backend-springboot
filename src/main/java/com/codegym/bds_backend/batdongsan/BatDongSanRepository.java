@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.batdongsan;
 
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -55,4 +57,8 @@ public interface BatDongSanRepository
     @Query("UPDATE BatDongSan b SET b.deletedAt = :deletedAt "
             + "WHERE b.id = :id AND b.deletedAt IS NULL")
     int softDeleteById(@Param("id") Long id, @Param("deletedAt") LocalDateTime deletedAt);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM BatDongSan b WHERE b.id = :id")
+    Optional<BatDongSan> findByIdForUpdate(@Param("id") Long id);
 }

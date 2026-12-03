@@ -163,7 +163,7 @@ class BatDongSanQuanLyServiceTest {
     void shouldSoftDeleteAvailablePropertyWithoutTransactionsWhenAdminRequests() {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
         BatDongSan bds = batDongSan(304L, "BDS304", 204L, "KH204", "Trần Bình", TinhTrangBds.CO_SAN);
-        when(batDongSanRepository.findById(304L)).thenReturn(Optional.of(bds));
+        when(batDongSanRepository.findByIdForUpdate(304L)).thenReturn(Optional.of(bds));
         when(batDongSanRepository.existsGiaoDichByBatDongSanIdAndTinhTrang(304L, TinhTrangGiaoDich.DANG_XU_LY))
                 .thenReturn(false);
         when(batDongSanRepository.existsGiaoDichByBatDongSanId(304L)).thenReturn(false);
@@ -171,8 +171,18 @@ class BatDongSanQuanLyServiceTest {
 
         batDongSanQuanLyService.deleteBatDongSan(1L, 304L);
 
+        verify(batDongSanRepository).findByIdForUpdate(304L);
+        verify(batDongSanRepository, never()).findById(any());
         verify(batDongSanRepository).softDeleteById(eq(304L), any(LocalDateTime.class));
         verify(batDongSanRepository, never()).delete(any(BatDongSan.class));
+    }
+
+    @Test
+    void shouldUsePessimisticWriteLockWhenFindingPropertyForUpdate() throws NoSuchMethodException {
+        var method = BatDongSanRepository.class.getMethod("findByIdForUpdate", Long.class);
+        var lock = method.getAnnotation(org.springframework.data.jpa.repository.Lock.class);
+        assertThat(lock).isNotNull();
+        assertThat(lock.value()).isEqualTo(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
     }
 
     @Test
@@ -183,14 +193,14 @@ class BatDongSanQuanLyServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getStatus())
                 .isEqualTo(HttpStatus.FORBIDDEN);
-        verify(batDongSanRepository, never()).findById(any());
+        verify(batDongSanRepository, never()).findByIdForUpdate(any());
         verify(batDongSanRepository, never()).softDeleteById(any(), any());
     }
 
     @Test
     void shouldThrowNotFoundWhenDeletingMissingProperty() {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
-        when(batDongSanRepository.findById(999L)).thenReturn(Optional.empty());
+        when(batDongSanRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> batDongSanQuanLyService.deleteBatDongSan(1L, 999L))
                 .isInstanceOf(NotFoundException.class)
@@ -202,14 +212,14 @@ class BatDongSanQuanLyServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
 
         BatDongSan daBan = batDongSan(301L, "BDS301", 201L, "KH201", "An", TinhTrangBds.DA_BAN);
-        when(batDongSanRepository.findById(301L)).thenReturn(Optional.of(daBan));
+        when(batDongSanRepository.findByIdForUpdate(301L)).thenReturn(Optional.of(daBan));
         assertThatThrownBy(() -> batDongSanQuanLyService.deleteBatDongSan(1L, 301L))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.CONFLICT))
                 .hasMessage("Không thể xóa bất động sản đã bán");
 
         BatDongSan coSan = batDongSan(304L, "BDS304", 204L, "KH204", "Bình", TinhTrangBds.CO_SAN);
-        when(batDongSanRepository.findById(304L)).thenReturn(Optional.of(coSan));
+        when(batDongSanRepository.findByIdForUpdate(304L)).thenReturn(Optional.of(coSan));
         when(batDongSanRepository.existsGiaoDichByBatDongSanIdAndTinhTrang(304L, TinhTrangGiaoDich.DANG_XU_LY))
                 .thenReturn(true);
         assertThatThrownBy(() -> batDongSanQuanLyService.deleteBatDongSan(1L, 304L))

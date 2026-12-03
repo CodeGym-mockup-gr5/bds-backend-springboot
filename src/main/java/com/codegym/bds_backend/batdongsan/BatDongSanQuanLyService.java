@@ -66,7 +66,7 @@ public class BatDongSanQuanLyService {
     @Transactional
     public void deleteBatDongSan(Long taiKhoanId, Long id) {
         kiemTraTaiKhoanAdminConHieuLuc(taiKhoanId);
-        BatDongSan bds = batDongSanRepository.findById(id)
+        BatDongSan bds = batDongSanRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
         if (bds.getTinhTrang() == TinhTrangBds.DA_BAN) {
             throw new BusinessException(HttpStatus.CONFLICT, MSG_KHONG_THE_XOA_DA_BAN);
