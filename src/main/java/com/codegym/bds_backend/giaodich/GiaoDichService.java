@@ -5,7 +5,6 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.batdongsan.BatDongSan;
 import com.codegym.bds_backend.batdongsan.TinhTrangBds;
-import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
@@ -21,6 +20,8 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ import org.springframework.util.StringUtils;
 public class GiaoDichService {
 
     static final int DEFAULT_PAGE_SIZE = 10;
+    static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
     static final String MSG_KHONG_TIM_THAY = "Không tìm thấy giao dịch";
     static final String MSG_KHONG_XOA_THANH_CONG = "Không thể xóa giao dịch đã thành công";
@@ -113,13 +115,17 @@ public class GiaoDichService {
                         && kh.getId().equals(batDongSan.getKhachHang().getId()))
                 .orElseThrow(() -> BadRequestException.fieldError("khBanId", MSG_BEN_BAN_KHONG_HOP_LE));
         KhachHang benMua = khachHangRepository.findById(request.khMuaId())
+                // trangThaiDuyet only concerns the right to post properties for sale, not buying.
                 .filter(KhachHang::isLaKhMua)
-                .filter(kh -> kh.getTrangThaiDuyet() == TrangThaiDuyet.DA_DUYET)
                 .filter(kh -> !kh.getId().equals(benBan.getId()))
                 .orElseThrow(() -> BadRequestException.fieldError("khMuaId", MSG_BEN_MUA_KHONG_HOP_LE));
         BigDecimal soTien = new BigDecimal(request.soTien());
         if (soTien.signum() <= 0) {
             throw BadRequestException.fieldError("soTien", MSG_SO_TIEN_DUONG);
+        }
+        // Checked against Vietnam's date, not the server's, so early-morning "today" is not rejected on UTC hosts.
+        if (request.ngayGd().isAfter(LocalDate.now(MUI_GIO_VN))) {
+            throw BadRequestException.fieldError("ngayGd", CreateGiaoDichRequest.MSG_NGAY_GD);
         }
 
         GiaoDich giaoDich = new GiaoDich();

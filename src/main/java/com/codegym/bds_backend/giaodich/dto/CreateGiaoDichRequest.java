@@ -7,7 +7,6 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -44,9 +43,9 @@ public record CreateGiaoDichRequest(
         @Pattern(regexp = "^[0-9]{1,15}$", message = MSG_SO_TIEN)
         String soTien,
 
-        @Schema(example = "2026-09-03")
+        @Schema(description = "Không được sau ngày hôm nay theo giờ Việt Nam (kiểm tra trong service)",
+                example = "2026-09-03")
         @NotNull(message = MSG_CHUA_NHAP_DU)
-        @PastOrPresent(message = MSG_NGAY_GD)
         LocalDate ngayGd,
 
         @Schema(description = "Tỉ lệ hoa hồng (%), từ 0 đến 100, tối đa 2 chữ số thập phân (Q05)", example = "1.5")

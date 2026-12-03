@@ -149,11 +149,35 @@ class GiaoDichThemIntegrationTest {
         khongPhaiKhachMua.setLaKhMua(false);
         entityManager.flush();
         assertBenMuaKhongHopLe(khachKhac.getId());
+    }
 
-        khongPhaiKhachMua.setLaKhMua(true);
-        khongPhaiKhachMua.setTrangThaiDuyet(TrangThaiDuyet.CHO_DUYET);
+    @Test
+    void shouldAcceptBuyerWhoseSellingRequestIsStillPending() throws Exception {
+        // CHO_DUYET is about the right to post properties for sale, not about buying.
+        entityManager.find(KhachHang.class, benMua.getId()).setTrangThaiDuyet(TrangThaiDuyet.CHO_DUYET);
         entityManager.flush();
-        assertBenMuaKhongHopLe(khachKhac.getId());
+        entityManager.clear();
+
+        mockMvc.perform(taoGiaoDich(hopLe(null)).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.benMua.maKh", is("TKH-941")));
+    }
+
+    @Test
+    void shouldAcceptTodayAndRejectTomorrowInVietnamTime() throws Exception {
+        LocalDate homNay = LocalDate.now(GiaoDichService.MUI_GIO_VN);
+        String today = json(null, benMua.getId(), benBan.getId(), "TBDS-941", "1800000000",
+                homNay.toString(), null);
+        mockMvc.perform(taoGiaoDich(today).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.ngayGd", is(homNay.toString())));
+
+        String tomorrow = json(null, benMua.getId(), benBan.getId(), "TBDS-941", "1800000000",
+                homNay.plusDays(1).toString(), null);
+        mockMvc.perform(taoGiaoDich(tomorrow).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", is(CreateGiaoDichRequest.MSG_NGAY_GD)))
+                .andExpect(jsonPath("$.errors[0].field", is("ngayGd")));
     }
 
     @Test

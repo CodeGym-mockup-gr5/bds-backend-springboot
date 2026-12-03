@@ -106,10 +106,11 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
 
     /**
      * Property of a new transaction, by its code, with a row lock. Two transactions for the same property
-     * cannot then both turn it into Đã bán at the same time.
+     * cannot then both turn it into Đã bán at the same time. Plain equality keeps the unique index on ma_bds
+     * usable, so only that row is locked; the utf8mb4_unicode_ci collation already ignores case.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT b FROM BatDongSan b WHERE UPPER(b.maBds) = UPPER(:maBds)")
+    @Query("SELECT b FROM BatDongSan b WHERE b.maBds = :maBds")
     Optional<BatDongSan> findBatDongSanForUpdate(@Param("maBds") String maBds);
 
     /** E4: once one transaction of a property succeeds, its other transactions in progress fail. */
