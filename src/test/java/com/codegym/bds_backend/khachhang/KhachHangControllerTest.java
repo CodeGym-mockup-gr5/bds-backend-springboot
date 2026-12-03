@@ -57,7 +57,7 @@ class KhachHangControllerTest {
     @Test
     void shouldReturnListWhenNhanVienRequests() throws Exception {
         KhachHangListItemResponse item = new KhachHangListItemResponse(
-                12L, "KH012", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET,
+                12L, "KH012", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET, null,
                 "0912345678", "an@example.com");
         when(khachHangService.findDanhSachKhachHang(any(), any(), any(), any()))
                 .thenReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
@@ -71,9 +71,32 @@ class KhachHangControllerTest {
     }
 
     @Test
+    void shouldReturnLyDoTuChoiInListAndDetail() throws Exception {
+        KhachHangListItemResponse item = new KhachHangListItemResponse(
+                211L, "KH211", "Trịnh Văn Sơn", true, true, TrangThaiDuyet.TU_CHOI,
+                "Số CCCD không khớp với giấy tờ", "0987000211", "son.tv@example.com");
+        when(khachHangService.findDanhSachKhachHang(any(), any(), any(), any()))
+                .thenReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
+        KhachHangResponse detail = new KhachHangResponse(
+                211L, "KH211", "Trịnh Văn Sơn", true, true, TrangThaiDuyet.TU_CHOI,
+                "Số CCCD không khớp với giấy tờ", null, null, null, "0987000211",
+                "son.tv@example.com", "001089000211", 211L, "kh211", true);
+        when(khachHangService.findKhachHangById(eq(211L), any())).thenReturn(detail);
+
+        mockMvc.perform(get(BASE_URL).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].trangThaiDuyet", is("TU_CHOI")))
+                .andExpect(jsonPath("$.data.content[0].lyDoTuChoi", is("Số CCCD không khớp với giấy tờ")));
+        mockMvc.perform(get(BASE_URL + "/{id}", 211L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trangThaiDuyet", is("TU_CHOI")))
+                .andExpect(jsonPath("$.data.lyDoTuChoi", is("Số CCCD không khớp với giấy tờ")));
+    }
+
+    @Test
     void shouldReturnDetailWhenAdminRequests() throws Exception {
         KhachHangResponse detail = new KhachHangResponse(
-                12L, "KH012", "Nguyễn Văn An", true, true, TrangThaiDuyet.DA_DUYET,
+                12L, "KH012", "Nguyễn Văn An", true, true, TrangThaiDuyet.DA_DUYET, null,
                 LocalDate.of(1995, 5, 20), GioiTinh.NAM, "Hà Nội", "0912345678",
                 "an@example.com", "001234567890", 50L, "kh012", true);
         when(khachHangService.findKhachHangById(eq(12L), any())).thenReturn(detail);
@@ -90,7 +113,7 @@ class KhachHangControllerTest {
     @Test
     void shouldReturnDetailWithNullCccdWhenNhanVienRequests() throws Exception {
         KhachHangResponse detail = new KhachHangResponse(
-                12L, "KH012", "Nguyễn Văn An", true, true, TrangThaiDuyet.DA_DUYET,
+                12L, "KH012", "Nguyễn Văn An", true, true, TrangThaiDuyet.DA_DUYET, null,
                 LocalDate.of(1995, 5, 20), GioiTinh.NAM, "Hà Nội", "0912345678",
                 "an@example.com", null, 50L, "kh012", true);
         when(khachHangService.findKhachHangById(eq(12L), any())).thenReturn(detail);
@@ -116,7 +139,7 @@ class KhachHangControllerTest {
     @Test
     void shouldCreateKhachHangWhenNhanVienSubmitsValidPayload() throws Exception {
         KhachHangResponse res = new KhachHangResponse(
-                15L, "KH015", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET,
+                15L, "KH015", "Nguyễn Văn An", true, false, TrangThaiDuyet.DA_DUYET, null,
                 LocalDate.of(1995, 5, 20), GioiTinh.NAM, "Hà Nội", null,
                 "an@example.com", "001234567890", null, null, null);
         when(khachHangService.createKhachHang(any(), any())).thenReturn(res);
@@ -168,7 +191,7 @@ class KhachHangControllerTest {
     @Test
     void shouldAllowAdminToUpdateAndDeleteKhachHang() throws Exception {
         KhachHangResponse res = new KhachHangResponse(
-                12L, "KH012", "Nguyễn Văn Bình", true, true, TrangThaiDuyet.DA_DUYET,
+                12L, "KH012", "Nguyễn Văn Bình", true, true, TrangThaiDuyet.DA_DUYET, null,
                 LocalDate.of(1990, 1, 1), GioiTinh.NAM, "Đà Nẵng", "0988777666",
                 "binh@example.com", "001234567890", null, null, null);
         when(khachHangService.updateKhachHang(eq(12L), any(), any())).thenReturn(res);

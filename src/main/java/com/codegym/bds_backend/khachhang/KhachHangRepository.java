@@ -1,15 +1,21 @@
 package com.codegym.bds_backend.khachhang;
 
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface KhachHangRepository extends JpaRepository<KhachHang, Long> {
     Optional<KhachHang> findBySoCccd(String soCccd);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select kh from KhachHang kh where kh.id = :id")
+    Optional<KhachHang> findForUpdateById(@Param("id") Long id);
 
     boolean existsBySoCccd(String soCccd);
 

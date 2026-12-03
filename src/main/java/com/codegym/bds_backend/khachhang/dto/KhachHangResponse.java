@@ -15,6 +15,8 @@ public record KhachHangResponse(
         boolean laKhMua,
         boolean laKhBan,
         TrangThaiDuyet trangThaiDuyet,
+        @Schema(description = "Lý do Admin từ chối yêu cầu đăng tin bán, chỉ có khi trangThaiDuyet = TU_CHOI")
+        String lyDoTuChoi,
         LocalDate ngaySinh,
         GioiTinh gioiTinh,
         String diaChi,
@@ -34,6 +36,7 @@ public record KhachHangResponse(
                 khachHang.isLaKhMua(),
                 khachHang.isLaKhBan(),
                 khachHang.getTrangThaiDuyet(),
+                khachHang.getLyDoTuChoi(),
                 khachHang.getNgaySinh(),
                 khachHang.getGioiTinh(),
                 khachHang.getDiaChi(),

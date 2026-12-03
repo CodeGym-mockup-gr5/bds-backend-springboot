@@ -1,7 +1,9 @@
 package com.codegym.bds_backend.batdongsan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -70,6 +72,7 @@ class BatDongSanDangTinServiceTest {
         khachHang.setHoTen("Nguyễn Văn An");
         khachHang.setLaKhMua(false);
         khachHang.setLaKhBan(false);
+        khachHang.setSoCccd("001090000010");
 
         List<HinhAnhBdsDto> hinhAnh = List.of(
                 new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1));
@@ -228,6 +231,58 @@ class BatDongSanDangTinServiceTest {
         assertTrue(khachHang.isLaKhBan());
         assertEquals(TrangThaiDuyet.DA_DUYET, khachHang.getTrangThaiDuyet());
         verify(eventPublisher).publishEvent(any(BatDongSanDangTinEvent.class));
+    }
+
+    @Test
+    void shouldApproveAndClearLyDoTuChoiWhenNhanVienDangThayKhachBiTuChoi() {
+        khachHang.setLaKhBan(true);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
+        khachHang.setLyDoTuChoi("Số CCCD không khớp với giấy tờ");
+        JwtPrincipal principal = new JwtPrincipal(2L, "nhanvien1", List.of("ROLE_NHAN_VIEN"));
+
+        when(khachHangRepository.findById(10L)).thenReturn(Optional.of(khachHang));
+        when(batDongSanRepository.saveAndFlush(any(BatDongSan.class))).thenAnswer(invocation -> {
+            BatDongSan bds = invocation.getArgument(0);
+            bds.setId(103L);
+            return bds;
+        });
+
+        batDongSanDangTinService.createBatDongSan(principal, request);
+
+        assertEquals(TrangThaiDuyet.DA_DUYET, khachHang.getTrangThaiDuyet());
+        assertNull(khachHang.getLyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenNhanVienDangThayKhachChuaCoCccd() {
+        khachHang.setSoCccd(null);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+        JwtPrincipal principal = new JwtPrincipal(2L, "nhanvien1", List.of("ROLE_NHAN_VIEN"));
+        when(khachHangRepository.findById(10L)).thenReturn(Optional.of(khachHang));
+
+        BadRequestException e = assertThrows(BadRequestException.class,
+                () -> batDongSanDangTinService.createBatDongSan(principal, request));
+
+        assertEquals("soCccd", e.getErrors().get(0).field());
+        assertEquals("Khách bán cần có số CCCD", e.getMessage());
+        assertFalse(khachHang.isLaKhBan());
+        verify(batDongSanRepository, never()).saveAndFlush(any(BatDongSan.class));
+        verify(eventPublisher, never()).publishEvent(any(BatDongSanDangTinEvent.class));
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenKhachHangBiTuChoi() {
+        khachHang.setLaKhBan(true);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
+        stubTaiKhoanKhachHang();
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> batDongSanDangTinService.createBatDongSan(khachHangPrincipal(), request));
+
+        assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
+        assertEquals("Yêu cầu đăng tin bán đã bị từ chối. Vui lòng cập nhật thông tin và gửi lại yêu cầu",
+                e.getMessage());
+        verify(batDongSanRepository, never()).saveAndFlush(any(BatDongSan.class));
     }
 
     @Test

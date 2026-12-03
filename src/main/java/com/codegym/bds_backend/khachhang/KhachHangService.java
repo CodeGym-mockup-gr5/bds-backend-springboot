@@ -163,6 +163,7 @@ public class KhachHangService {
         kh.setLaKhBan(request.laKhBan());
         if (vuaBatKhachBan) {
             kh.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+            kh.setLyDoTuChoi(null);
         }
         kh.setNgaySinh(request.ngaySinh());
         kh.setGioiTinh(request.gioiTinh());

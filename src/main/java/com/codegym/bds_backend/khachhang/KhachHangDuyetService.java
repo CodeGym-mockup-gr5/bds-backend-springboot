@@ -45,15 +45,30 @@ public class KhachHangDuyetService {
     @Transactional
     public DuyetKhachHangResponse approveKhachHang(Long id, JwtPrincipal principal) {
         kiemTraAdminHopLe(principal);
-        KhachHang khachHang = khachHangRepository.findById(id)
+        KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+        khachHang.setLyDoTuChoi(null);
+        log.info("Admin duyệt đăng tin bán cho khách hàng {}", khachHang.getId());
+        return toDuyetResponse(khachHang);
+    }
+
+    @Transactional
+    public DuyetKhachHangResponse rejectKhachHang(Long id, String lyDo, JwtPrincipal principal) {
+        kiemTraAdminHopLe(principal);
+        KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
+        khachHang.setLyDoTuChoi(lyDo.trim());
+        log.info("Admin từ chối đăng tin bán của khách hàng {}", khachHang.getId());
+        return toDuyetResponse(khachHang);
+    }
+
+    private KhachHang findKhachHangChoDuyetForUpdate(Long id) {
+        KhachHang khachHang = khachHangRepository.findForUpdateById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
         if (!khachHang.isLaKhBan() || khachHang.getTrangThaiDuyet() != TrangThaiDuyet.CHO_DUYET) {
             throw new BusinessException(MSG_KHONG_CHO_DUYET);
         }
-        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
-        log.info("Admin duyệt đăng tin bán cho khách hàng {}", khachHang.getId());
-        return new DuyetKhachHangResponse(khachHang.getId(), khachHang.getMaKh(), khachHang.isLaKhBan(),
-                khachHang.getTrangThaiDuyet().name());
+        return khachHang;
     }
 
     private void kiemTraAdminHopLe(JwtPrincipal principal) {
@@ -72,8 +87,14 @@ public class KhachHangDuyetService {
         }
     }
 
+    private static DuyetKhachHangResponse toDuyetResponse(KhachHang khachHang) {
+        return new DuyetKhachHangResponse(khachHang.getId(), khachHang.getMaKh(), khachHang.isLaKhBan(),
+                khachHang.getTrangThaiDuyet().name(), khachHang.getLyDoTuChoi());
+    }
+
     private static KhachHangChoDuyetResponse toChoDuyetResponse(KhachHang khachHang) {
         return new KhachHangChoDuyetResponse(khachHang.getId(), khachHang.getMaKh(), khachHang.getHoTen(),
-                khachHang.getSoDienThoai(), khachHang.getEmail(), khachHang.getSoCccd());
+                khachHang.getSoDienThoai(), khachHang.getEmail(), khachHang.getSoCccd(),
+                khachHang.getLyDoTuChoi());
     }
 }

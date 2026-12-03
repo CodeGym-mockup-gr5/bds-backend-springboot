@@ -70,6 +70,9 @@ public class KhachHang {
     @Column(name = "so_cccd", length = 12)
     private String soCccd;
 
+    @Column(name = "ly_do_tu_choi", length = 255)
+    private String lyDoTuChoi;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 }

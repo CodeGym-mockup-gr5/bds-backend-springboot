@@ -37,9 +37,10 @@ public class KhachHangProfileController {
     @PutMapping
     @PreAuthorize("hasRole('KHACH_HANG')")
     @Operation(summary = "Cập nhật thông tin cá nhân của khách hàng đang đăng nhập",
-            description = "Cho phép sửa họ tên, ngày sinh, giới tính, địa chỉ. "
-                    + "Email và số điện thoại bị khóa (liên hệ quản lý để thay đổi). "
-                    + "Số CCCD chỉ cho phép bổ sung một lần khi đang trống; đã có thì khóa.")
+            description = "Cho phép sửa họ tên, ngày sinh, giới tính, địa chỉ. Số CCCD, email, số điện thoại "
+                    + "chỉ sửa được khi khách chưa đăng ký bán hoặc bị từ chối (coTheSuaThongTinDinhDanh = true). "
+                    + "Khi chờ duyệt hoặc đã duyệt, gửi giá trị khác hiện tại sẽ bị 409. "
+                    + "Trả 409 nếu email hoặc số CCCD đã được sử dụng.")
     public ApiResponse<KhachHangProfileResponse> updateProfileKhachHang(
             @AuthenticationPrincipal JwtPrincipal principal,
             @Valid @RequestBody UpdateKhachHangProfileRequest request) {
