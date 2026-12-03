@@ -150,6 +150,49 @@ class GiaoDichControllerIntegrationTest {
     }
 
     @Test
+    void shouldFilterByStatus() throws Exception {
+        mockMvc.perform(get(URL).param("tuKhoa", "TGD-90").param("tinhTrang", "DANG_XU_LY")
+                        .with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", is(2)));
+        mockMvc.perform(get(URL).param("tuKhoa", "TGD-90").param("tinhTrang", "THANH_CONG")
+                        .with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", is(0)));
+    }
+
+    @Test
+    void shouldFilterByInclusiveDateRange() throws Exception {
+        mockMvc.perform(get(URL).param("tuKhoa", "TGD-90").param("tuNgay", "2099-01-02").param("denNgay", "2099-01-02")
+                        .with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", is(1)))
+                .andExpect(jsonPath("$.data.content[0].maGd", is("TGD-901")));
+        mockMvc.perform(get(URL).param("tuKhoa", "TGD-90").param("denNgay", "2099-01-01")
+                        .with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements", is(1)))
+                .andExpect(jsonPath("$.data.content[0].maGd", is("TGD-902")));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenEndDateIsBeforeStartDate() throws Exception {
+        mockMvc.perform(get(URL).param("tuNgay", "2099-01-02").param("denNgay", "2099-01-01")
+                        .with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", is(GiaoDichService.MSG_KHOANG_NGAY)))
+                .andExpect(jsonPath("$.errors[0].field", is("denNgay")));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenStatusOrDateIsInvalid() throws Exception {
+        mockMvc.perform(get(URL).param("tinhTrang", "KHONG_CO").with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(URL).param("tuNgay", "01/09/2026").with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void shouldReturnBadRequestWhenPageSizeIsTooLarge() throws Exception {
         mockMvc.perform(get(URL).param("size", "101").with(dangNhap(taiKhoanNhanVien, ROLE_NHAN_VIEN)))
                 .andExpect(status().isBadRequest())

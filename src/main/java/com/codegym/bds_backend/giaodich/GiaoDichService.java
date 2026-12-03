@@ -54,6 +54,7 @@ public class GiaoDichService {
     static final String MSG_NHAN_VIEN_KHONG_HOP_LE = "Nhân viên không hợp lệ. Xin mời chọn lại";
     static final String MSG_CHI_TAO_CHO_MINH = "Chỉ Admin được chọn nhân viên khác cho giao dịch";
     static final String MSG_KHONG_CO_QUYEN_SUA = "Bạn không có quyền sửa giao dịch này";
+    static final String MSG_KHOANG_NGAY = "Đến ngày phải bằng hoặc sau Từ ngày";
 
     private final GiaoDichRepository giaoDichRepository;
     private final GiaoDichMapper giaoDichMapper;
@@ -65,7 +66,10 @@ public class GiaoDichService {
     record NguoiDungNoiBo(Long nhanVienId, boolean laAdmin) {
     }
 
-    /** Newest first; the order is fixed in the native query, so the page request stays unsorted. */
+    /**
+     * Newest first; the order is fixed in the native query, so the page request stays unsorted.
+     * Optional filters: keyword, status and an inclusive transaction date range.
+     */
     public PageResponse<GiaoDichListItemResponse> searchGiaoDich(GiaoDichSearchRequest request) {
         NguoiDungNoiBo nguoiDung = xacThucNguoiDungNoiBo();
         int page = request.page() == null ? 0 : request.page();
@@ -73,8 +77,12 @@ public class GiaoDichService {
         String pattern = StringUtils.hasText(request.tuKhoa())
                 ? LikeEscaper.containsPattern(request.tuKhoa())
                 : null;
+        if (request.tuNgay() != null && request.denNgay() != null && request.denNgay().isBefore(request.tuNgay())) {
+            throw BadRequestException.fieldError("denNgay", MSG_KHOANG_NGAY);
+        }
+        String tinhTrang = request.tinhTrang() == null ? null : request.tinhTrang().name();
         return PageResponse.of(giaoDichRepository
-                .searchList(pattern, PageRequest.of(page, size))
+                .searchList(pattern, tinhTrang, request.tuNgay(), request.denNgay(), PageRequest.of(page, size))
                 .map(row -> giaoDichMapper.toListItemResponse(row, GiaoDichQuyen.coTheXoa(
                         nguoiDung.laAdmin(),
                         nguoiDung.nhanVienId(),
