@@ -156,12 +156,8 @@ class BatDongSanDangTinServiceTest {
 
     @Test
     void shouldThrowBadRequestWhenOnlyViDoOrOnlyKinhDoProvided() {
-        khachHang.setLaKhBan(true);
-        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
-        stubTaiKhoanKhachHang();
-
         ThemBatDongSanRequest onlyViDo = new ThemBatDongSanRequest(
-                null,
+                10L,
                 LoaiBds.DAT,
                 "Đà Nẵng",
                 ViTri.TRUNG_TAM,
@@ -175,7 +171,7 @@ class BatDongSanDangTinServiceTest {
                 null);
 
         ThemBatDongSanRequest onlyKinhDo = new ThemBatDongSanRequest(
-                null,
+                10L,
                 LoaiBds.DAT,
                 "Đà Nẵng",
                 ViTri.TRUNG_TAM,
@@ -188,10 +184,20 @@ class BatDongSanDangTinServiceTest {
                 null,
                 new BigDecimal("108.2156800"));
 
-        assertThrows(BadRequestException.class,
-                () -> batDongSanDangTinService.createBatDongSan(khachHangPrincipal(), onlyViDo));
-        assertThrows(BadRequestException.class,
-                () -> batDongSanDangTinService.createBatDongSan(khachHangPrincipal(), onlyKinhDo));
+        JwtPrincipal staffPrincipal = new JwtPrincipal(2L, "nhanvien1", List.of("ROLE_NHAN_VIEN"));
+
+        BadRequestException missingKinhDoEx = assertThrows(BadRequestException.class,
+                () -> batDongSanDangTinService.createBatDongSan(staffPrincipal, onlyViDo));
+        assertEquals("kinhDo", missingKinhDoEx.getErrors().get(0).field());
+        assertEquals("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ", missingKinhDoEx.getMessage());
+
+        BadRequestException missingViDoEx = assertThrows(BadRequestException.class,
+                () -> batDongSanDangTinService.createBatDongSan(staffPrincipal, onlyKinhDo));
+        assertEquals("viDo", missingViDoEx.getErrors().get(0).field());
+        assertEquals("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ", missingViDoEx.getMessage());
+
+        verify(khachHangRepository, never()).findById(any());
+        verify(taiKhoanRepository, never()).findWithChuSoHuuById(any());
         verify(batDongSanRepository, never()).saveAndFlush(any(BatDongSan.class));
     }
 

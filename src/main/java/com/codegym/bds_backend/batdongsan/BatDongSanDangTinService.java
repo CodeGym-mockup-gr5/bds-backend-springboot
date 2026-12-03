@@ -44,6 +44,13 @@ public class BatDongSanDangTinService {
 
     @Transactional
     public BatDongSanResponse createBatDongSan(JwtPrincipal principal, ThemBatDongSanRequest request) {
+        if (request.viDo() == null && request.kinhDo() != null) {
+            throw BadRequestException.fieldError("viDo", "Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ");
+        }
+        if (request.viDo() != null && request.kinhDo() == null) {
+            throw BadRequestException.fieldError("kinhDo", "Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ");
+        }
+
         KhachHang khachHang;
         if (isKhachHang(principal)) {
             khachHang = findKhachHangCuaTaiKhoan(principal);
@@ -56,10 +63,6 @@ public class BatDongSanDangTinService {
             khachHang.setLaKhBan(true);
             khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
             khachHang.setLyDoTuChoi(null);
-        }
-
-        if ((request.viDo() == null) != (request.kinhDo() == null)) {
-            throw new BadRequestException("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ");
         }
 
         BatDongSan bds = new BatDongSan();
