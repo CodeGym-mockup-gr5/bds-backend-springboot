@@ -81,7 +81,8 @@ public class KhachHangController {
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Cập nhật thông tin khách hàng",
-            description = "Chỉ Admin. Cho phép sửa email và số điện thoại; khóa cứng số CCCD.")
+            description = "Chỉ Admin. Cho phép sửa email, số điện thoại và số CCCD "
+                    + "(khách bán bắt buộc có CCCD, khách chỉ mua có thể để trống).")
     public ApiResponse<KhachHangResponse> putCapNhatKhachHang(
             @PathVariable Long id,
             @Valid @RequestBody UpdateKhachHangRequest request,

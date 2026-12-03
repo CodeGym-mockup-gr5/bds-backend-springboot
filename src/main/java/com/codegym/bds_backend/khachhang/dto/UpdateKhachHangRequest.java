@@ -32,10 +32,14 @@ public record UpdateKhachHangRequest(
 
         @Email(message = "Email không hợp lệ!")
         @Size(max = 254, message = "Email tối đa 254 ký tự")
-        String email) {
+        String email,
+
+        @Pattern(regexp = "^[0-9]{12}$", message = "Số CCCD gồm đúng 12 chữ số")
+        String soCccd) {
 
     public UpdateKhachHangRequest {
         diaChi = (diaChi == null || diaChi.isBlank()) ? null : diaChi.trim();
         email = (email == null || email.isBlank()) ? null : email.trim().toLowerCase();
+        soCccd = (soCccd == null || soCccd.isBlank()) ? null : soCccd.trim();
     }
 }
