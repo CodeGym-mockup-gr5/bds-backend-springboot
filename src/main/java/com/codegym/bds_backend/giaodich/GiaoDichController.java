@@ -2,7 +2,7 @@ package com.codegym.bds_backend.giaodich;
 
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
-import com.codegym.bds_backend.giaodich.dto.CreateGiaoDichRequest;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +31,7 @@ public class GiaoDichController {
 
     static final String MSG_XOA_THANH_CONG = "Xóa thành công";
     static final String MSG_THEM_THANH_CONG = "Thêm giao dịch thành công";
+    static final String MSG_SUA_THANH_CONG = "Cập nhật giao dịch thành công";
 
     private final GiaoDichService giaoDichService;
 
@@ -64,9 +66,22 @@ public class GiaoDichController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     public ResponseEntity<ApiResponse<GiaoDichDetailResponse>> createGiaoDich(
-            @Valid @RequestBody CreateGiaoDichRequest request) {
+            @Valid @RequestBody GiaoDichRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok(giaoDichService.createGiaoDich(request), MSG_THEM_THANH_CONG));
+    }
+
+    @Operation(
+            summary = "Sửa giao dịch",
+            description = "SRS 5.8.4. Cùng kiểm tra như thêm giao dịch. Admin sửa được mọi giao dịch, nhân viên chỉ "
+                    + "sửa được giao dịch của mình đang Đang xử lý (E2) và không đổi được nhân viên. Bỏ trạng thái "
+                    + "Thành công hoặc đổi sang BĐS khác thì BĐS cũ trở về Có sẵn (E3). Chuyển sang Thành công thì "
+                    + "BĐS chuyển Đã bán và các giao dịch Đang xử lý khác của BĐS đó chuyển Thất bại (E4).")
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
+    public ApiResponse<GiaoDichDetailResponse> updateGiaoDich(
+            @PathVariable Long id, @Valid @RequestBody GiaoDichRequest request) {
+        return ApiResponse.ok(giaoDichService.updateGiaoDich(id, request), MSG_SUA_THANH_CONG);
     }
 
     @Operation(
