@@ -95,7 +95,7 @@ class BatDongSanServiceTest {
     }
 
     @Test
-    void shouldShowOwnerOnlyForOwnPropertyWhenCustomerSearches() {
+    void shouldShowOwnerNameWithoutCustomerCodeOnlyForOwnPropertyWhenCustomerSearches() {
         when(currentUser.findKhachHangId()).thenReturn(Optional.of(1304L));
         Page<BatDongSan> page = new PageImpl<>(
                 List.of(batDongSan(303L, TinhTrangBds.CO_SAN), batDongSan(304L, TinhTrangBds.CO_SAN)),
@@ -107,7 +107,8 @@ class BatDongSanServiceTest {
         List<BatDongSanListItemResponse> items = batDongSanService.searchBatDongSan(emptyRequest()).content();
 
         assertThat(items.get(0).tenChuSoHuu()).isNull();
-        assertThat(items.get(1).maKh()).isEqualTo("KH1304");
+        assertThat(items.get(1).tenChuSoHuu()).isEqualTo("Chủ sở hữu 304");
+        assertThat(items.get(1).maKh()).isNull();
     }
 
     @Test
@@ -222,7 +223,7 @@ class BatDongSanServiceTest {
     }
 
         @Test
-    void shouldShowOwnerPhoneWhenCustomerViewsOwnSoldProperty() {
+    void shouldShowOwnerPhoneWithoutCustomerCodeWhenCustomerViewsOwnSoldProperty() {
         when(currentUser.findKhachHangId()).thenReturn(Optional.of(1301L));
         BatDongSan bds = batDongSan(301L, TinhTrangBds.DA_BAN);
         bds.getKhachHang().setSoDienThoai("0987000201");
@@ -230,7 +231,8 @@ class BatDongSanServiceTest {
 
         BatDongSanDetailResponse result = batDongSanService.getChiTietBatDongSan(301L);
 
-        assertThat(result.chuSoHuu().maKh()).isEqualTo("KH1301");
+        assertThat(result.chuSoHuu().maKh()).isNull();
+        assertThat(result.chuSoHuu().hoTen()).isEqualTo("Chủ sở hữu 301");
         assertThat(result.chuSoHuu().soDienThoai()).isEqualTo("0987000201");
     }
 
