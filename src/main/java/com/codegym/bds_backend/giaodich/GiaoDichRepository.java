@@ -1,11 +1,13 @@
 package com.codegym.bds_backend.giaodich;
 
+import com.codegym.bds_backend.batdongsan.BatDongSan;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -101,4 +103,23 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT gd FROM GiaoDich gd WHERE gd.id = :id")
     Optional<GiaoDich> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Property of a new transaction, by its code, with a row lock. Two transactions for the same property
+     * cannot then both turn it into Đã bán at the same time.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM BatDongSan b WHERE UPPER(b.maBds) = UPPER(:maBds)")
+    Optional<BatDongSan> findBatDongSanForUpdate(@Param("maBds") String maBds);
+
+    /** E4: once one transaction of a property succeeds, its other transactions in progress fail. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE GiaoDich gd SET gd.tinhTrang = :thatBai "
+            + "WHERE gd.batDongSan.id = :batDongSanId AND gd.id <> :giaoDichId "
+            + "AND gd.tinhTrang = :dangXuLy AND gd.deletedAt IS NULL")
+    int markOtherInProgressAsFailed(
+            @Param("batDongSanId") Long batDongSanId,
+            @Param("giaoDichId") Long giaoDichId,
+            @Param("dangXuLy") TinhTrangGiaoDich dangXuLy,
+            @Param("thatBai") TinhTrangGiaoDich thatBai);
 }

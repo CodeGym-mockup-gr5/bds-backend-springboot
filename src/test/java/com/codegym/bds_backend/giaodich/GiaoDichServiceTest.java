@@ -16,7 +16,9 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
+import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
+import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,11 +51,18 @@ class GiaoDichServiceTest {
     @Mock
     private TaiKhoanRepository taiKhoanRepository;
 
+    @Mock
+    private KhachHangRepository khachHangRepository;
+
+    @Mock
+    private NhanVienRepository nhanVienRepository;
+
     private GiaoDichService giaoDichService;
 
     @BeforeEach
     void setUp() {
-        giaoDichService = new GiaoDichService(giaoDichRepository, new GiaoDichMapper(), taiKhoanRepository);
+        giaoDichService = new GiaoDichService(giaoDichRepository, new GiaoDichMapper(), taiKhoanRepository,
+                khachHangRepository, nhanVienRepository);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 new JwtPrincipal(TAI_KHOAN_ID, "nv", List.of("ROLE_NHAN_VIEN")),
                 null,
