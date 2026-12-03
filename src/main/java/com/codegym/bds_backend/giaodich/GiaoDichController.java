@@ -2,6 +2,7 @@ package com.codegym.bds_backend.giaodich;
 
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,10 +40,20 @@ public class GiaoDichController {
     }
 
     @Operation(
+            summary = "Xem chi tiết giao dịch",
+            description = "SRS 5.8.2. Chỉ Admin và nhân viên còn hiệu lực trong DB. Trả về thông tin giao dịch, "
+                    + "bất động sản và hai cờ coTheSua, coTheXoa theo quyền của người đang đăng nhập.")
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
+    public ApiResponse<GiaoDichDetailResponse> getGiaoDich(@PathVariable Long id) {
+        return ApiResponse.ok(giaoDichService.getGiaoDich(id));
+    }
+
+    @Operation(
             summary = "Xóa giao dịch",
-            description = "Nút Xóa ở danh sách giao dịch. Xóa mềm. Không xóa được giao dịch Thành công. "
-                    + "Admin xóa được mọi giao dịch còn lại; nhân viên chỉ xóa được giao dịch của mình "
-                    + "đang ở trạng thái Đang xử lý.")
+            description = "Nút Xóa ở danh sách và trang chi tiết giao dịch. Xóa mềm. "
+                    + "Không xóa được giao dịch Thành công. Admin xóa được mọi giao dịch còn lại; "
+                    + "nhân viên chỉ xóa được giao dịch của mình đang ở trạng thái Đang xử lý.")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     public ApiResponse<Void> deleteGiaoDich(@PathVariable Long id) {
