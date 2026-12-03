@@ -4,6 +4,7 @@ import com.codegym.bds_backend.batdongsan.BatDongSan;
 import com.codegym.bds_backend.nhucau.NhuCau;
 import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,9 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
      * and can still be searched (Q10). Pass an unsorted Pageable; the order is fixed in the query.
      *
      * @param pattern lower-case LIKE pattern escaped with '!', or null to list everything
+     * @param tinhTrang enum name of TinhTrangGiaoDich, or null for every status
+     * @param tuNgay first transaction date included, or null
+     * @param denNgay last transaction date included, or null
      */
     @Query(value = """
             SELECT g.id AS id, g.ma_gd AS maGd, g.mo_ta AS moTa,
@@ -57,6 +61,9 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
                    OR LOWER(kb.ma_kh) LIKE :pattern ESCAPE '!'
                    OR LOWER(kb.ho_ten) LIKE :pattern ESCAPE '!'
                    OR LOWER(b.ma_bds) LIKE :pattern ESCAPE '!')
+              AND (:tinhTrang IS NULL OR g.tinh_trang = :tinhTrang)
+              AND (:tuNgay IS NULL OR g.ngay_gd >= :tuNgay)
+              AND (:denNgay IS NULL OR g.ngay_gd <= :denNgay)
             ORDER BY g.ngay_gd DESC, g.id DESC
             """,
             countQuery = """
@@ -76,9 +83,16 @@ public interface GiaoDichRepository extends JpaRepository<GiaoDich, Long> {
                    OR LOWER(kb.ma_kh) LIKE :pattern ESCAPE '!'
                    OR LOWER(kb.ho_ten) LIKE :pattern ESCAPE '!'
                    OR LOWER(b.ma_bds) LIKE :pattern ESCAPE '!')
+              AND (:tinhTrang IS NULL OR g.tinh_trang = :tinhTrang)
+              AND (:tuNgay IS NULL OR g.ngay_gd >= :tuNgay)
+              AND (:denNgay IS NULL OR g.ngay_gd <= :denNgay)
             """,
             nativeQuery = true)
-    Page<GiaoDichListRow> searchList(@Param("pattern") String pattern, Pageable pageable);
+    Page<GiaoDichListRow> searchList(@Param("pattern") String pattern,
+                                     @Param("tinhTrang") String tinhTrang,
+                                     @Param("tuNgay") LocalDate tuNgay,
+                                     @Param("denNgay") LocalDate denNgay,
+                                     Pageable pageable);
 
     /**
      * Transaction detail (SRS 5.8.2). Native for the same reason as {@link #searchList}: only giao_dich is

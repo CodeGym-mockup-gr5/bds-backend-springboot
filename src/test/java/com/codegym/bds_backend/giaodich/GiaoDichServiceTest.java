@@ -77,12 +77,12 @@ class GiaoDichServiceTest {
     @Test
     void shouldUseTenRowsUnsortedAndNoFilterWhenNothingIsGiven() {
         dangNhapNhanVien(false);
-        when(giaoDichRepository.searchList(isNull(), any(Pageable.class))).thenReturn(Page.empty());
+        when(giaoDichRepository.searchList(isNull(), isNull(), isNull(), isNull(), any(Pageable.class))).thenReturn(Page.empty());
 
-        giaoDichService.searchGiaoDich(new GiaoDichSearchRequest("   ", null, null));
+        giaoDichService.searchGiaoDich(timKiem("   ", null, null));
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(giaoDichRepository).searchList(isNull(), pageable.capture());
+        verify(giaoDichRepository).searchList(isNull(), isNull(), isNull(), isNull(), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
         assertThat(pageable.getValue().getSort().isUnsorted()).isTrue();
@@ -91,24 +91,50 @@ class GiaoDichServiceTest {
     @Test
     void shouldPassEscapedLowerCasePatternAndRequestedPage() {
         dangNhapNhanVien(false);
-        when(giaoDichRepository.searchList(any(), any(Pageable.class))).thenReturn(Page.empty());
+        when(giaoDichRepository.searchList(any(), any(), any(), any(), any(Pageable.class))).thenReturn(Page.empty());
 
-        giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(" GD5_0 ", 2, 50));
+        giaoDichService.searchGiaoDich(timKiem(" GD5_0 ", 2, 50));
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(giaoDichRepository).searchList(eq("%gd5!_0%"), pageable.capture());
+        verify(giaoDichRepository).searchList(eq("%gd5!_0%"), isNull(), isNull(), isNull(), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isEqualTo(2);
         assertThat(pageable.getValue().getPageSize()).isEqualTo(50);
     }
 
     @Test
+    void shouldPassStatusNameAndDateRange() {
+        dangNhapNhanVien(false);
+        when(giaoDichRepository.searchList(any(), any(), any(), any(), any(Pageable.class))).thenReturn(Page.empty());
+        LocalDate tuNgay = LocalDate.of(2026, 9, 1);
+        LocalDate denNgay = LocalDate.of(2026, 9, 1);
+
+        giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(
+                null, TinhTrangGiaoDich.THANH_CONG, tuNgay, denNgay, null, null));
+
+        verify(giaoDichRepository).searchList(isNull(), eq("THANH_CONG"), eq(tuNgay), eq(denNgay),
+                any(Pageable.class));
+    }
+
+    @Test
+    void shouldRejectEndDateBeforeStartDate() {
+        dangNhapNhanVien(false);
+
+        assertThatThrownBy(() -> giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(
+                null, null, LocalDate.of(2026, 9, 2), LocalDate.of(2026, 9, 1), null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage(GiaoDichService.MSG_KHOANG_NGAY)
+                .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(giaoDichRepository, never()).searchList(any(), any(), any(), any(), any(Pageable.class));
+    }
+
+    @Test
     void shouldMapStaffBuyerSellerPropertyAndDescription() {
         dangNhapNhanVien(false);
-        when(giaoDichRepository.searchList(any(), any(Pageable.class)))
+        when(giaoDichRepository.searchList(any(), any(), any(), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(row(NHAN_VIEN_ID, 206L, "DANG_XU_LY")), PageRequest.of(0, 10), 1));
 
         PageResponse<GiaoDichListItemResponse> result =
-                giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(null, null, null));
+                giaoDichService.searchGiaoDich(timKiem(null, null, null));
 
         GiaoDichListItemResponse item = result.content().get(0);
         assertThat(result.totalElements()).isEqualTo(1);
@@ -127,18 +153,18 @@ class GiaoDichServiceTest {
 
     @Test
     void shouldFlagOwnTransactionInProgressForStaffAndEverythingButSuccessForAdmin() {
-        when(giaoDichRepository.searchList(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
+        when(giaoDichRepository.searchList(any(), any(), any(), any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 row(NHAN_VIEN_ID, 206L, "DANG_XU_LY"),
                 row(999L, 206L, "DANG_XU_LY"),
                 row(999L, 206L, "THANH_CONG"))));
 
         dangNhapNhanVien(false);
-        assertThat(giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(null, null, null)).content())
+        assertThat(giaoDichService.searchGiaoDich(timKiem(null, null, null)).content())
                 .extracting(GiaoDichListItemResponse::coTheXoa)
                 .containsExactly(true, false, false);
 
         dangNhapNhanVien(true);
-        assertThat(giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(null, null, null)).content())
+        assertThat(giaoDichService.searchGiaoDich(timKiem(null, null, null)).content())
                 .extracting(GiaoDichListItemResponse::coTheXoa)
                 .containsExactly(true, true, false);
     }
@@ -156,14 +182,18 @@ class GiaoDichServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(TAI_KHOAN_ID)).thenReturn(Optional.of(new TaiKhoan()));
         assertForbidden();
 
-        verify(giaoDichRepository, never()).searchList(any(), any(Pageable.class));
+        verify(giaoDichRepository, never()).searchList(any(), any(), any(), any(), any(Pageable.class));
     }
 
     private void assertForbidden() {
-        assertThatThrownBy(() -> giaoDichService.searchGiaoDich(new GiaoDichSearchRequest(null, null, null)))
+        assertThatThrownBy(() -> giaoDichService.searchGiaoDich(timKiem(null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessage(GiaoDichService.MSG_TAI_KHOAN_KHONG_HOP_LE)
                 .satisfies(e -> assertThat(((BusinessException) e).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    private static GiaoDichSearchRequest timKiem(String tuKhoa, Integer page, Integer size) {
+        return new GiaoDichSearchRequest(tuKhoa, null, null, null, page, size);
     }
 
     private void dangNhapNhanVien(boolean laAdmin) {
