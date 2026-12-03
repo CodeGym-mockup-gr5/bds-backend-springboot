@@ -4,26 +4,43 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Flat row read by {@link GiaoDichRepository#searchList}. The ids and fields of a soft-deleted staff member,
- * customer or property come back as null, so the transaction itself is still listed.
+ * Row read by the native {@link GiaoDichRepository#searchList} query. Related staff, customers and property
+ * are read even when soft-deleted, so the transaction history keeps their codes and names (Q10).
  */
-public record GiaoDichListRow(
-        Long id,
-        String maGd,
-        String moTa,
-        Long nhanVienId,
-        String maNv,
-        String tenNhanVien,
-        Long benMuaId,
-        String maKhMua,
-        String tenBenMua,
-        Long benBanId,
-        String maKhBan,
-        String tenBenBan,
-        Long batDongSanId,
-        String maBds,
-        BigDecimal soTien,
-        LocalDate ngayGd,
-        BigDecimal tyLeHoaHong,
-        TinhTrangGiaoDich tinhTrang) {
+public interface GiaoDichListRow {
+    Long getId();
+
+    String getMaGd();
+
+    String getMoTa();
+
+    Long getNhanVienId();
+
+    String getMaNv();
+
+    String getTenNhanVien();
+
+    Long getBenMuaId();
+
+    String getMaKhMua();
+
+    String getTenBenMua();
+
+    Long getBenBanId();
+
+    String getMaKhBan();
+
+    String getTenBenBan();
+
+    Long getBatDongSanId();
+
+    String getMaBds();
+
+    BigDecimal getSoTien();
+
+    LocalDate getNgayGd();
+
+    BigDecimal getTyLeHoaHong();
+
+    String getTinhTrang();
 }

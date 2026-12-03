@@ -6,29 +6,25 @@ import com.codegym.bds_backend.giaodich.dto.KhachHangTomTatResponse;
 import com.codegym.bds_backend.giaodich.dto.NhanVienTomTatResponse;
 import org.springframework.stereotype.Component;
 
-/** A soft-deleted staff member, customer or property is returned as null; the transaction is still shown. */
 @Component
 public class GiaoDichMapper {
 
     public GiaoDichListItemResponse toListItemResponse(GiaoDichListRow row, boolean coTheXoa) {
         return new GiaoDichListItemResponse(
-                row.id(),
-                row.maGd(),
-                row.moTa(),
-                nhanVien(row.nhanVienId(), row.maNv(), row.tenNhanVien()),
-                khachHang(row.benMuaId(), row.maKhMua(), row.tenBenMua()),
-                khachHang(row.benBanId(), row.maKhBan(), row.tenBenBan()),
-                row.batDongSanId() == null ? null
-                        : new BatDongSanTomTatResponse(row.batDongSanId(), row.maBds()),
-                row.soTien(),
-                row.ngayGd(),
-                row.tyLeHoaHong(),
-                row.tinhTrang(),
+                row.getId(),
+                row.getMaGd(),
+                row.getMoTa(),
+                row.getNhanVienId() == null ? null
+                        : new NhanVienTomTatResponse(row.getNhanVienId(), row.getMaNv(), row.getTenNhanVien()),
+                khachHang(row.getBenMuaId(), row.getMaKhMua(), row.getTenBenMua()),
+                khachHang(row.getBenBanId(), row.getMaKhBan(), row.getTenBenBan()),
+                row.getBatDongSanId() == null ? null
+                        : new BatDongSanTomTatResponse(row.getBatDongSanId(), row.getMaBds()),
+                row.getSoTien(),
+                row.getNgayGd(),
+                row.getTyLeHoaHong(),
+                row.getTinhTrang() == null ? null : TinhTrangGiaoDich.valueOf(row.getTinhTrang()),
                 coTheXoa);
-    }
-
-    private static NhanVienTomTatResponse nhanVien(Long id, String maNv, String hoTen) {
-        return id == null ? null : new NhanVienTomTatResponse(id, maNv, hoTen);
     }
 
     private static KhachHangTomTatResponse khachHang(Long id, String maKh, String hoTen) {
