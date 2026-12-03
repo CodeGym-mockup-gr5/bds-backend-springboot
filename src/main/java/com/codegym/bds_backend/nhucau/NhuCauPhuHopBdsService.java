@@ -4,22 +4,30 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.batdongsan.BatDongSan;
 import com.codegym.bds_backend.batdongsan.BatDongSanRepository;
+import com.codegym.bds_backend.batdongsan.TinhTrangBds;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.goiy.ChamDiemGoiY;
+import com.codegym.bds_backend.goiy.DuLieuBdsChamDiem;
+import com.codegym.bds_backend.goiy.DuLieuNhuCauChamDiem;
+import com.codegym.bds_backend.goiy.KetQuaChamDiem;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhucau.dto.BatDongSanNhuCauSummaryResponse;
-import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsFilter;
+import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsItemResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsPageResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
 import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -33,11 +41,19 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class NhuCauPhuHopBdsService {
+    static final String MSG_KHONG_TIM_THAY_BDS = "Không tìm thấy bất động sản";
+    static final String MSG_BDS_DA_BAN = "Bất động sản đã bán";
+
     private static final int SIZE_TOI_DA = 100;
     private static final int KEEP_TRAILING_EMPTY_PARTS = -1;
+    private static final String DEFAULT_SORT_FIELD = "diemPhuHop";
     private static final String ID_FIELD = "id";
-    private static final Set<String> SORTABLE_FIELDS =
-            Set.of("id", "maNc", "dienTichMin", "dienTichMax", "giaMin", "giaMax");
+    private static final Set<String> SORTABLE_FIELDS = Set.of(
+            "diemPhuHop", "id", "maNc", "dienTichMin", "dienTichMax", "giaMin", "giaMax");
+
+    private static final Comparator<NhuCauPhuHopBdsItemResponse> DEFAULT_COMPARATOR = Comparator
+            .comparingInt(NhuCauPhuHopBdsItemResponse::diemPhuHop).reversed()
+            .thenComparing(item -> item.nhuCau().id(), Comparator.nullsLast(Comparator.reverseOrder()));
 
     private final BatDongSanRepository batDongSanRepository;
     private final KhachHangRepository khachHangRepository;
@@ -47,41 +63,89 @@ public class NhuCauPhuHopBdsService {
     public NhuCauPhuHopBdsPageResponse findNhuCauPhuHop(
             Long taiKhoanId,
             Long batDongSanId,
-            NhuCauPhuHopBdsFilter filter,
             int page,
             int size,
             String sort) {
-        TaiKhoan taiKhoan = kiemTraTaiKhoanNhanVienConHieuLuc(taiKhoanId);
-        validateBoLoc(filter);
+        kiemTraTaiKhoanNhanVienConHieuLuc(taiKhoanId);
         Pageable pageable = taoPageable(page, size, sort);
 
         BatDongSan bds = batDongSanRepository.findById(batDongSanId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy bất động sản"));
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY_BDS));
         if (bds.getKhachHang() == null) {
-            throw new NotFoundException("Không tìm thấy bất động sản");
+            throw new NotFoundException(MSG_KHONG_TIM_THAY_BDS);
         }
         KhachHang chuSoHuu = khachHangRepository.findById(bds.getKhachHang().getId())
-                .orElseThrow(() -> new NotFoundException(
-                        "Không tìm thấy khách hàng sở hữu bất động sản"));
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY_BDS));
 
-        if (filter != null && filter.khachHangId() != null
-                && !filter.khachHangId().equals(chuSoHuu.getId())) {
-            throw new NotFoundException("Không tìm thấy bất động sản của khách hàng");
+        if (bds.getTinhTrang() == TinhTrangBds.DA_BAN) {
+            throw new BusinessException(MSG_BDS_DA_BAN);
         }
 
-        TrangThaiNhuCau trangThaiHieuLuc = resolveTrangThaiHieuLuc(taiKhoan, filter);
-        Page<NhuCauResponse> ketQua = nhuCauRepository
-                .findAll(NhuCauPhuHopBdsSpecification.filterNhuCauPhuHop(bds, filter, trangThaiHieuLuc), pageable)
-                .map(NhuCauResponse::fromEntity);
+        List<NhuCau> ungVien = nhuCauRepository.findAll(NhuCauPhuHopBdsSpecification.filterNhuCauPhuHopSoBo(bds));
+        DuLieuBdsChamDiem duLieuBds = toDuLieuChamDiem(bds);
+        Comparator<NhuCauPhuHopBdsItemResponse> comparator = buildComparator(pageable.getSort());
+
+        List<NhuCauPhuHopBdsItemResponse> daChamDiem = ungVien.stream()
+                .map(nhuCau -> chamDiemNhuCau(nhuCau, duLieuBds))
+                .flatMap(Optional::stream)
+                .sorted(comparator)
+                .toList();
+
+        List<NhuCauPhuHopBdsItemResponse> trangHienTai = catTrang(daChamDiem, pageable);
+        PageImpl<NhuCauPhuHopBdsItemResponse> ketQua = new PageImpl<>(trangHienTai, pageable, daChamDiem.size());
 
         BatDongSanNhuCauSummaryResponse bdsSummary = BatDongSanNhuCauSummaryResponse.fromEntity(bds, chuSoHuu);
-        log.info("Tài khoản id={} lọc nhu cầu phù hợp cho BĐS id={} ({} kết quả)",
-                taiKhoanId, batDongSanId, ketQua.getTotalElements());
+        log.info("Tài khoản id={} lọc nhu cầu phù hợp cho BĐS id={}: sơ bộ {} nhu cầu, đạt ngưỡng {} nhu cầu",
+                taiKhoanId, batDongSanId, ungVien.size(), daChamDiem.size());
 
         return new NhuCauPhuHopBdsPageResponse(bdsSummary, PageResponse.of(ketQua));
     }
 
-    private TaiKhoan kiemTraTaiKhoanNhanVienConHieuLuc(Long taiKhoanId) {
+    private Optional<NhuCauPhuHopBdsItemResponse> chamDiemNhuCau(NhuCau nhuCau, DuLieuBdsChamDiem duLieuBds) {
+        if (nhuCau.getDienTichMin() == null
+                || nhuCau.getDienTichMax() == null
+                || nhuCau.getDienTichMin().signum() <= 0
+                || nhuCau.getDienTichMax().signum() <= 0) {
+            return Optional.empty();
+        }
+        Optional<KetQuaChamDiem> ketQua = ChamDiemGoiY.scoreBatDongSan(toDuLieuChamDiem(nhuCau), duLieuBds);
+        return ketQua
+                .filter(diem -> diem.diemPhuHop() >= ChamDiemGoiY.DIEM_TOI_THIEU)
+                .map(diem -> new NhuCauPhuHopBdsItemResponse(
+                        NhuCauResponse.fromEntity(nhuCau),
+                        diem.diemPhuHop(),
+                        diem.lyDo()));
+    }
+
+    private static List<NhuCauPhuHopBdsItemResponse> catTrang(
+            List<NhuCauPhuHopBdsItemResponse> danhSach, Pageable pageable) {
+        long offset = pageable.getOffset();
+        if (offset >= danhSach.size()) {
+            return List.of();
+        }
+        int start = (int) offset;
+        int end = (int) Math.min(offset + pageable.getPageSize(), danhSach.size());
+        return danhSach.subList(start, end);
+    }
+
+    private static DuLieuNhuCauChamDiem toDuLieuChamDiem(NhuCau nhuCau) {
+        return new DuLieuNhuCauChamDiem(
+                nhuCau.getViTri(),
+                nhuCau.getDienTichMin(),
+                nhuCau.getDienTichMax(),
+                toBigDecimal(nhuCau.getGiaMin()),
+                toBigDecimal(nhuCau.getGiaMax()));
+    }
+
+    private static DuLieuBdsChamDiem toDuLieuChamDiem(BatDongSan bds) {
+        return new DuLieuBdsChamDiem(bds.getViTri(), bds.getDienTich(), bds.getGia());
+    }
+
+    private static BigDecimal toBigDecimal(Long giaTri) {
+        return giaTri == null ? null : BigDecimal.valueOf(giaTri);
+    }
+
+    private void kiemTraTaiKhoanNhanVienConHieuLuc(Long taiKhoanId) {
         if (taiKhoanId == null) {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
@@ -97,44 +161,6 @@ public class NhuCauPhuHopBdsService {
             throw new BusinessException(
                     HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này");
         }
-        return taiKhoan;
-    }
-
-    private static TrangThaiNhuCau resolveTrangThaiHieuLuc(TaiKhoan taiKhoan, NhuCauPhuHopBdsFilter filter) {
-        boolean laAdmin = taiKhoan.getNhanVien() != null && taiKhoan.getNhanVien().isLaAdmin();
-        if (!laAdmin) {
-            return TrangThaiNhuCau.DA_DUYET;
-        }
-        return (filter != null && filter.trangThai() != null)
-                ? filter.trangThai()
-                : TrangThaiNhuCau.DA_DUYET;
-    }
-
-    private static void validateBoLoc(NhuCauPhuHopBdsFilter filter) {
-        if (filter == null) {
-            return;
-        }
-        if (filter.dienTichTu() != null && filter.dienTichTu().compareTo(BigDecimal.ZERO) <= 0) {
-            throw BadRequestException.fieldError("dienTichTu", "Diện tích tối thiểu phải lớn hơn 0");
-        }
-        if (filter.dienTichDen() != null && filter.dienTichDen().compareTo(BigDecimal.ZERO) <= 0) {
-            throw BadRequestException.fieldError("dienTichDen", "Diện tích tối đa phải lớn hơn 0");
-        }
-        if (filter.dienTichTu() != null && filter.dienTichDen() != null
-                && filter.dienTichTu().compareTo(filter.dienTichDen()) > 0) {
-            throw BadRequestException.fieldError(
-                    "dienTichDen", "Diện tích tối đa phải lớn hơn hoặc bằng diện tích tối thiểu");
-        }
-        if (filter.giaTu() != null && filter.giaTu() <= 0) {
-            throw BadRequestException.fieldError("giaTu", "Giá tối thiểu phải lớn hơn 0");
-        }
-        if (filter.giaDen() != null && filter.giaDen() <= 0) {
-            throw BadRequestException.fieldError("giaDen", "Giá tối đa phải lớn hơn 0");
-        }
-        if (filter.giaTu() != null && filter.giaDen() != null && filter.giaTu() > filter.giaDen()) {
-            throw BadRequestException.fieldError(
-                    "giaDen", "Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu");
-        }
     }
 
     private static Pageable taoPageable(int page, int size, String sortParam) {
@@ -148,7 +174,8 @@ public class NhuCauPhuHopBdsService {
     }
 
     private static Sort buildSort(String sortParam) {
-        Sort defaultSort = Sort.by(Sort.Direction.DESC, ID_FIELD);
+        Sort defaultSort = Sort.by(Sort.Direction.DESC, DEFAULT_SORT_FIELD)
+                .and(Sort.by(Sort.Direction.DESC, ID_FIELD));
         if (!StringUtils.hasText(sortParam)) {
             return defaultSort;
         }
@@ -159,6 +186,9 @@ public class NhuCauPhuHopBdsService {
         }
         Sort.Direction direction = parts.length == 2 ? parseDirection(parts[1]) : Sort.Direction.ASC;
         Sort sort = Sort.by(direction, field);
+        if (DEFAULT_SORT_FIELD.equals(field)) {
+            return sort.and(Sort.by(Sort.Direction.DESC, ID_FIELD));
+        }
         return ID_FIELD.equals(field) ? sort : sort.and(defaultSort);
     }
 
@@ -168,5 +198,31 @@ public class NhuCauPhuHopBdsService {
             case "desc" -> Sort.Direction.DESC;
             default -> throw BadRequestException.fieldError("sort", "Thứ tự sắp xếp không hợp lệ");
         };
+    }
+
+    private static Comparator<NhuCauPhuHopBdsItemResponse> buildComparator(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return DEFAULT_COMPARATOR;
+        }
+        Sort.Order order = sort.iterator().next();
+        Comparator<NhuCauPhuHopBdsItemResponse> primary = switch (order.getProperty()) {
+            case "diemPhuHop" -> order.isAscending()
+                    ? Comparator.comparingInt(NhuCauPhuHopBdsItemResponse::diemPhuHop)
+                    : Comparator.comparingInt(NhuCauPhuHopBdsItemResponse::diemPhuHop).reversed();
+            case "id" -> comparingComparable(item -> item.nhuCau().id(), order.isAscending());
+            case "maNc" -> comparingComparable(item -> item.nhuCau().maNc(), order.isAscending());
+            case "dienTichMin" -> comparingComparable(item -> item.nhuCau().dienTichMin(), order.isAscending());
+            case "dienTichMax" -> comparingComparable(item -> item.nhuCau().dienTichMax(), order.isAscending());
+            case "giaMin" -> comparingComparable(item -> item.nhuCau().giaMin(), order.isAscending());
+            case "giaMax" -> comparingComparable(item -> item.nhuCau().giaMax(), order.isAscending());
+            default -> DEFAULT_COMPARATOR;
+        };
+        return primary.thenComparing(DEFAULT_COMPARATOR);
+    }
+
+    private static <T, U extends Comparable<? super U>> Comparator<T> comparingComparable(
+            java.util.function.Function<T, U> extractor, boolean ascending) {
+        Comparator<U> inner = ascending ? Comparator.naturalOrder() : Comparator.reverseOrder();
+        return Comparator.comparing(extractor, Comparator.nullsLast(inner));
     }
 }

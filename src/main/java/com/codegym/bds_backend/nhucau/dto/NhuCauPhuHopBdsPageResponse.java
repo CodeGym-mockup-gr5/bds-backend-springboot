@@ -4,5 +4,5 @@ import com.codegym.bds_backend.common.response.PageResponse;
 
 public record NhuCauPhuHopBdsPageResponse(
         BatDongSanNhuCauSummaryResponse batDongSan,
-        PageResponse<NhuCauResponse> danhSachNhuCau) {
+        PageResponse<NhuCauPhuHopBdsItemResponse> danhSachNhuCau) {
 }

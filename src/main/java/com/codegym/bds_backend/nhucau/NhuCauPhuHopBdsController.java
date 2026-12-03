@@ -1,15 +1,11 @@
 package com.codegym.bds_backend.nhucau;
 
 import com.codegym.bds_backend.auth.JwtPrincipal;
-import com.codegym.bds_backend.common.enums.LoaiBds;
-import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.response.ApiResponse;
-import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsPageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,31 +26,18 @@ public class NhuCauPhuHopBdsController {
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     @Operation(
             summary = "Lọc danh sách nhu cầu phù hợp với một bất động sản của khách hàng",
-            description = "Chỉ Admin và nhân viên được phép truy cập. Mặc định lọc nhu cầu đã duyệt "
-                    + "(DA_DUYET) khác chủ sở hữu, khớp loại BĐS, vị trí, chứa diện tích BĐS "
-                    + "và phù hợp khoảng giá (hoặc chưa đặt ngân sách). Admin có thể lọc thêm "
-                    + "theo trạng thái; hỗ trợ tìm theo từ khóa, khoảng diện tích/giá, "
-                    + "phân trang và sắp xếp.")
+            description = "Chỉ Admin và nhân viên được phép truy cập. Lọc sơ bộ nhu cầu DA_DUYET "
+                    + "khác chủ sở hữu, cùng loại BĐS, diện tích trong khoảng [dienTichMin*0.8, "
+                    + "dienTichMax*1.2] và giá <= giaMax*1.15 (nếu có ngân sách); chấm điểm đồng bộ "
+                    + "với ChamDiemGoiY (>= 60 điểm), sắp xếp điểm giảm dần và phân trang. Trả 404 "
+                    + "nếu không tìm thấy BĐS/chủ sở hữu, 409 nếu BĐS đã bán.")
     public ApiResponse<NhuCauPhuHopBdsPageResponse> getNhuCauPhuHopTheoBatDongSan(
             @Parameter(description = "Id bất động sản", example = "303") @PathVariable Long id,
-            @Parameter(description = "Id khách hàng sở hữu để đối chiếu (tùy chọn)", example = "203")
-            @RequestParam(required = false) Long khachHangId,
-            @Parameter(description = "Từ khóa tìm kiếm (mã NC, mã KH, tên khách hàng, ghi chú)")
-            @RequestParam(required = false) String tuKhoa,
-            @RequestParam(required = false) LoaiBds loaiBds,
-            @RequestParam(required = false) ViTri viTri,
-            @RequestParam(required = false) BigDecimal dienTichTu,
-            @RequestParam(required = false) BigDecimal dienTichDen,
-            @RequestParam(required = false) Long giaTu,
-            @RequestParam(required = false) Long giaDen,
-            @RequestParam(required = false) TrangThaiNhuCau trangThai,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String sort,
             @AuthenticationPrincipal JwtPrincipal principal) {
         Long taiKhoanId = principal != null ? principal.userId() : null;
-        NhuCauPhuHopBdsFilter filter = new NhuCauPhuHopBdsFilter(
-                khachHangId, tuKhoa, loaiBds, viTri, dienTichTu, dienTichDen, giaTu, giaDen, trangThai);
-        return ApiResponse.ok(nhuCauPhuHopBdsService.findNhuCauPhuHop(taiKhoanId, id, filter, page, size, sort));
+        return ApiResponse.ok(nhuCauPhuHopBdsService.findNhuCauPhuHop(taiKhoanId, id, page, size, sort));
     }
 }

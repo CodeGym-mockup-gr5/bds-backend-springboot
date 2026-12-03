@@ -3,7 +3,6 @@ package com.codegym.bds_backend.nhucau;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,10 +18,13 @@ import com.codegym.bds_backend.batdongsan.TinhTrangBds;
 import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.goiy.LyDoPhuHop;
+import com.codegym.bds_backend.goiy.TieuChiGoiY;
 import com.codegym.bds_backend.nhucau.dto.BatDongSanNhuCauSummaryResponse;
-import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsFilter;
+import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsItemResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsPageResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
 import java.math.BigDecimal;
@@ -53,66 +55,70 @@ class NhuCauPhuHopBdsControllerTest {
     }
 
     @Test
-    void shouldReturnMatchingDemandsWhenAdminRequests() throws Exception {
+    void shouldReturnScoredMatchingDemandsWhenAdminRequests() throws Exception {
         BatDongSanNhuCauSummaryResponse bds = new BatDongSanNhuCauSummaryResponse(
-                45L,
-                "BDS045",
-                12L,
-                "KH012",
-                "Nguyễn Văn Minh",
+                306L,
+                "BDS306",
+                201L,
+                "KH201",
+                "Nguyễn Văn An",
                 LoaiBds.NHA_O,
-                "24 Nguyễn Hữu Thọ, Hải Châu, Đà Nẵng",
-                ViTri.TRUNG_TAM,
-                Huong.DONG_NAM,
-                new BigDecimal("85.00"),
-                new BigDecimal("3200000000"),
+                "Số 31 đường Tố Hữu, quận Hà Đông, Hà Nội",
+                ViTri.NGOAI_O,
+                Huong.TAY_BAC,
+                new BigDecimal("90.00"),
+                new BigDecimal("2700000000"),
                 TinhTrangBds.CO_SAN);
         NhuCauResponse nhuCau = new NhuCauResponse(
-                404L,
-                "NC404",
+                1503L,
+                "NC1503",
                 209L,
                 "KH209",
                 "Ngô Thị Lan",
                 LoaiBds.NHA_O,
-                ViTri.TRUNG_TAM,
-                new BigDecimal("60"),
-                new BigDecimal("90"),
-                3_000_000_000L,
+                ViTri.NGOAI_O,
+                new BigDecimal("80"),
+                new BigDecimal("120"),
                 3_500_000_000L,
-                "Ưu tiên có sân đỗ xe",
+                4_500_000_000L,
+                null,
                 TrangThaiNhuCau.DA_DUYET,
                 null);
+        List<LyDoPhuHop> lyDo = List.of(
+                new LyDoPhuHop(TieuChiGoiY.GIA, 36, 40, "Giá thấp hơn ngân sách 23%"),
+                new LyDoPhuHop(TieuChiGoiY.DIEN_TICH, 35, 35, "Diện tích nằm trong khoảng"),
+                new LyDoPhuHop(TieuChiGoiY.VI_TRI, 25, 25, "Cùng vị trí"));
         NhuCauPhuHopBdsPageResponse response = new NhuCauPhuHopBdsPageResponse(
-                bds, new PageResponse<>(List.of(nhuCau), 0, 10, 1L, 1));
+                bds,
+                new PageResponse<>(List.of(new NhuCauPhuHopBdsItemResponse(nhuCau, 96, lyDo)), 0, 10, 1L, 1));
 
-        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                eq(1L), eq(45L), any(NhuCauPhuHopBdsFilter.class), eq(0), eq(10), eq(null)))
+        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(1L, 306L, 0, 10, null))
                 .thenReturn(response);
 
-        mockMvc.perform(get(URL, 45L)
-                        .param("khachHangId", "12")
-                        .param("tuKhoa", "NC404")
-                        .with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
+        mockMvc.perform(get(URL, 306L).with(user("ROLE_NHAN_VIEN", "ROLE_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
-                .andExpect(jsonPath("$.data.batDongSan.maBds", is("BDS045")))
-                .andExpect(jsonPath("$.data.batDongSan.maKh", is("KH012")))
+                .andExpect(jsonPath("$.data.batDongSan.maBds", is("BDS306")))
+                .andExpect(jsonPath("$.data.batDongSan.maKh", is("KH201")))
                 .andExpect(jsonPath("$.data.danhSachNhuCau.totalElements", is(1)))
-                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].maNc", is("NC404")))
-                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].tenKhachHang", is("Ngô Thị Lan")));
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].nhuCau.maNc", is("NC1503")))
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].nhuCau.tenKhachHang", is("Ngô Thị Lan")))
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].diemPhuHop", is(96)))
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].lyDo[0].tieuChi", is("GIA")))
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].lyDo[0].diem", is(36)))
+                .andExpect(jsonPath("$.data.danhSachNhuCau.content[0].lyDo[0].diemToiDa", is(40)));
     }
 
     @Test
     void shouldAllowNhanVienToQueryMatchingDemands() throws Exception {
         BatDongSanNhuCauSummaryResponse bds = new BatDongSanNhuCauSummaryResponse(
-                45L, "BDS045", 12L, "KH012", "Nguyễn Văn Minh", LoaiBds.NHA_O,
-                "Đà Nẵng", ViTri.TRUNG_TAM, Huong.DONG_NAM, new BigDecimal("85.00"),
-                new BigDecimal("3200000000"), TinhTrangBds.CO_SAN);
-        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                eq(1L), eq(45L), any(NhuCauPhuHopBdsFilter.class), eq(0), eq(10), eq(null)))
+                306L, "BDS306", 201L, "KH201", "Nguyễn Văn An", LoaiBds.NHA_O,
+                "Hà Nội", ViTri.NGOAI_O, Huong.TAY_BAC, new BigDecimal("90.00"),
+                new BigDecimal("2700000000"), TinhTrangBds.CO_SAN);
+        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(1L, 306L, 0, 10, null))
                 .thenReturn(new NhuCauPhuHopBdsPageResponse(bds, new PageResponse<>(List.of(), 0, 10, 0L, 0)));
 
-        mockMvc.perform(get(URL, 45L).with(user("ROLE_NHAN_VIEN")))
+        mockMvc.perform(get(URL, 306L).with(user("ROLE_NHAN_VIEN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.danhSachNhuCau.totalElements", is(0)));
@@ -120,26 +126,36 @@ class NhuCauPhuHopBdsControllerTest {
 
     @Test
     void shouldReturnUnauthorizedWhenNotLoggedIn() throws Exception {
-        mockMvc.perform(get(URL, 45L))
+        mockMvc.perform(get(URL, 306L))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success", is(false)));
 
-        verify(nhuCauPhuHopBdsService, never()).findNhuCauPhuHop(any(), any(), any(), anyInt(), anyInt(), any());
+        verify(nhuCauPhuHopBdsService, never()).findNhuCauPhuHop(any(), any(), anyInt(), anyInt(), any());
     }
 
     @Test
     void shouldReturnForbiddenWhenKhachHangRequests() throws Exception {
-        mockMvc.perform(get(URL, 45L).with(user("ROLE_KHACH_HANG")))
+        mockMvc.perform(get(URL, 306L).with(user("ROLE_KHACH_HANG")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success", is(false)));
 
-        verify(nhuCauPhuHopBdsService, never()).findNhuCauPhuHop(any(), any(), any(), anyInt(), anyInt(), any());
+        verify(nhuCauPhuHopBdsService, never()).findNhuCauPhuHop(any(), any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void shouldReturnConflictWhenPropertyAlreadySold() throws Exception {
+        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(1L, 301L, 0, 10, null))
+                .thenThrow(new BusinessException("Bất động sản đã bán"));
+
+        mockMvc.perform(get(URL, 301L).with(user("ROLE_ADMIN")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Bất động sản đã bán")));
     }
 
     @Test
     void shouldReturnNotFoundWhenPropertyMissing() throws Exception {
-        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                eq(1L), eq(999L), any(NhuCauPhuHopBdsFilter.class), eq(0), eq(10), eq(null)))
+        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(1L, 999L, 0, 10, null))
                 .thenThrow(new NotFoundException("Không tìm thấy bất động sản"));
 
         mockMvc.perform(get(URL, 999L).with(user("ROLE_ADMIN")))
@@ -149,20 +165,14 @@ class NhuCauPhuHopBdsControllerTest {
     }
 
     @Test
-    void shouldReturnBadRequestWhenFilterOrEnumInvalid() throws Exception {
-        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                eq(1L), eq(45L), any(NhuCauPhuHopBdsFilter.class), eq(-1), eq(10), eq(null)))
+    void shouldReturnBadRequestWhenPaginationOrSortInvalid() throws Exception {
+        when(nhuCauPhuHopBdsService.findNhuCauPhuHop(1L, 306L, -1, 10, null))
                 .thenThrow(BadRequestException.fieldError("page", "Số trang phải lớn hơn hoặc bằng 0"));
 
-        mockMvc.perform(get(URL, 45L).param("page", "-1").with(user("ROLE_ADMIN")))
+        mockMvc.perform(get(URL, 306L).param("page", "-1").with(user("ROLE_ADMIN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success", is(false)))
                 .andExpect(jsonPath("$.errors[0].field", is("page")));
-
-        mockMvc.perform(get(URL, 45L).param("loaiBds", "INVALID").with(user("ROLE_ADMIN")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success", is(false)))
-                .andExpect(jsonPath("$.errors[0].field", is("loaiBds")));
     }
 
     private static RequestPostProcessor user(String... roles) {

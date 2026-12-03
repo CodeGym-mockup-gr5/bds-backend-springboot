@@ -1,12 +1,10 @@
 package com.codegym.bds_backend.nhucau;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,10 +20,10 @@ import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
+import com.codegym.bds_backend.goiy.TieuChiGoiY;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
-import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsPageResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,11 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 
@@ -50,8 +44,8 @@ class NhuCauPhuHopBdsServiceTest {
     private static final Long ADMIN_ACCOUNT_ID = 1L;
     private static final Long STAFF_ACCOUNT_ID = 2L;
     private static final Long CUSTOMER_ACCOUNT_ID = 3L;
-    private static final Long BDS_ID = 45L;
-    private static final Long OWNER_ID = 12L;
+    private static final Long BDS_ID = 306L;
+    private static final Long OWNER_ID = 201L;
 
     @Mock
     private BatDongSanRepository batDongSanRepository;
@@ -69,168 +63,186 @@ class NhuCauPhuHopBdsServiceTest {
     private NhuCauPhuHopBdsService nhuCauPhuHopBdsService;
 
     @Test
-    void shouldReturnPropertySummaryAndMatchingDemandsForAdmin() {
-        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH012", "Nguyễn Văn Minh");
-        BatDongSan bds = taoBds(BDS_ID, "BDS045", chuSoHuu);
-        KhachHang khMua = taoKhachHang(206L, "KH206", "Vũ Văn Phúc");
-        NhuCau nhuCau = taoNhuCau(401L, "NC401", khMua, TrangThaiNhuCau.DA_DUYET);
+    void shouldScoreFilterThresholdAndSortMatchingDemandsDescending() {
+        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH201", "Nguyễn Văn An");
+        BatDongSan bds = taoBds(BDS_ID, "BDS306", chuSoHuu, TinhTrangBds.CO_SAN,
+                LoaiBds.NHA_O, ViTri.NGOAI_O, "90.00", "2700000000");
+
+        KhachHang kh1 = taoKhachHang(202L, "KH202", "Trần Thị Bình");
+        KhachHang kh2 = taoKhachHang(203L, "KH203", "Lê Minh Châu");
+        KhachHang kh3 = taoKhachHang(204L, "KH204", "Phạm Quốc Dũng");
+        KhachHang kh4 = taoKhachHang(205L, "KH205", "Hoàng Thị Em");
+
+        NhuCau nc96 = taoNhuCau(1503L, "NC1503", kh1, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "80", "120", 3_500_000_000L, 4_500_000_000L);
+        NhuCau nc100 = taoNhuCau(1504L, "NC1504", kh2, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "80", "100", 2_500_000_000L, 3_000_000_000L);
+        NhuCau ncDuoi60 = taoNhuCau(1505L, "NC1505", kh3, LoaiBds.NHA_O, ViTri.TRUNG_TAM,
+                "80", "100", 2_000_000_000L, 2_400_000_000L);
+        NhuCau ncNullDienTich = taoNhuCau(1506L, "NC1506", kh4, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                null, null, null, null);
 
         when(taiKhoanRepository.findWithChuSoHuuById(ADMIN_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(ADMIN_ACCOUNT_ID, true, false, null)));
         when(batDongSanRepository.findById(BDS_ID)).thenReturn(Optional.of(bds));
         when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.of(chuSoHuu));
-        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(nhuCau), PageRequest.of(0, 10), 1));
+        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any()))
+                .thenReturn(List.of(nc96, ncDuoi60, ncNullDienTich, nc100));
 
         NhuCauPhuHopBdsPageResponse result = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 10, null);
+                ADMIN_ACCOUNT_ID, BDS_ID, 0, 10, null);
 
         assertEquals(BDS_ID, result.batDongSan().id());
-        assertEquals("BDS045", result.batDongSan().maBds());
-        assertEquals(OWNER_ID, result.batDongSan().khachHangId());
-        assertEquals("KH012", result.batDongSan().maKh());
-        assertEquals("Nguyễn Văn Minh", result.batDongSan().tenChuSoHuu());
-        assertEquals(1, result.danhSachNhuCau().totalElements());
-        assertEquals("NC401", result.danhSachNhuCau().content().get(0).maNc());
-        assertEquals("Vũ Văn Phúc", result.danhSachNhuCau().content().get(0).tenKhachHang());
+        assertEquals("BDS306", result.batDongSan().maBds());
+        assertEquals("KH201", result.batDongSan().maKh());
+        assertEquals(2L, result.danhSachNhuCau().totalElements());
+        assertEquals(2, result.danhSachNhuCau().content().size());
+
+        assertEquals("NC1504", result.danhSachNhuCau().content().get(0).nhuCau().maNc());
+        assertEquals(100, result.danhSachNhuCau().content().get(0).diemPhuHop());
+        assertEquals(3, result.danhSachNhuCau().content().get(0).lyDo().size());
+
+        assertEquals("NC1503", result.danhSachNhuCau().content().get(1).nhuCau().maNc());
+        assertEquals(96, result.danhSachNhuCau().content().get(1).diemPhuHop());
+        assertEquals(TieuChiGoiY.GIA, result.danhSachNhuCau().content().get(1).lyDo().get(0).tieuChi());
+        assertEquals(36, result.danhSachNhuCau().content().get(1).lyDo().get(0).diem());
     }
 
     @Test
-    void shouldForceDaDuyetStatusWhenNonAdminNhanVienRequests() {
-        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH012", "Nguyễn Văn Minh");
-        BatDongSan bds = taoBds(BDS_ID, "BDS045", chuSoHuu);
+    void shouldNotUseMaHienThiFallbackWhenCodesAreNull() {
+        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, null, "Nguyễn Văn An");
+        BatDongSan bds = taoBds(BDS_ID, null, chuSoHuu, TinhTrangBds.CO_SAN,
+                LoaiBds.NHA_O, ViTri.NGOAI_O, "90.00", "2700000000");
 
         when(taiKhoanRepository.findWithChuSoHuuById(STAFF_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(STAFF_ACCOUNT_ID, false, false, null)));
         when(batDongSanRepository.findById(BDS_ID)).thenReturn(Optional.of(bds));
         when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.of(chuSoHuu));
-        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any()))
+                .thenReturn(List.of());
 
-        NhuCauPhuHopBdsFilter filter = new NhuCauPhuHopBdsFilter(
-                OWNER_ID, "NC", null, null, null, null, null, null, TrangThaiNhuCau.CHO_DUYET);
+        NhuCauPhuHopBdsPageResponse result = nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                STAFF_ACCOUNT_ID, BDS_ID, 0, 10, null);
 
-        try (MockedStatic<NhuCauPhuHopBdsSpecification> spec =
-                mockStatic(NhuCauPhuHopBdsSpecification.class, CALLS_REAL_METHODS)) {
-            NhuCauPhuHopBdsPageResponse result = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                    STAFF_ACCOUNT_ID, BDS_ID, filter, 0, 10, null);
-
-            assertTrue(result.danhSachNhuCau().content().isEmpty());
-            assertEquals(0L, result.danhSachNhuCau().totalElements());
-            spec.verify(() -> NhuCauPhuHopBdsSpecification.filterNhuCauPhuHop(
-                    eq(bds), eq(filter), eq(TrangThaiNhuCau.DA_DUYET)));
-        }
+        assertNull(result.batDongSan().maBds());
+        assertNull(result.batDongSan().maKh());
+        assertTrue(result.danhSachNhuCau().content().isEmpty());
     }
 
     @Test
-    void shouldAllowAdminToFilterByCustomTrangThai() {
-        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH012", "Nguyễn Văn Minh");
-        BatDongSan bds = taoBds(BDS_ID, "BDS045", chuSoHuu);
+    void shouldThrowConflictWhenPropertyAlreadySold() {
+        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH201", "Nguyễn Văn An");
+        BatDongSan bdsDaBan = taoBds(BDS_ID, "BDS306", chuSoHuu, TinhTrangBds.DA_BAN,
+                LoaiBds.NHA_O, ViTri.NGOAI_O, "90.00", "2700000000");
+
+        when(taiKhoanRepository.findWithChuSoHuuById(ADMIN_ACCOUNT_ID))
+                .thenReturn(Optional.of(taoTaiKhoanNhanVien(ADMIN_ACCOUNT_ID, true, false, null)));
+        when(batDongSanRepository.findById(BDS_ID)).thenReturn(Optional.of(bdsDaBan));
+        when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.of(chuSoHuu));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 10, null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals("Bất động sản đã bán", error.getMessage());
+        verify(nhuCauRepository, never()).findAll(ArgumentMatchers.<Specification<NhuCau>>any());
+    }
+
+    @Test
+    void shouldPaginateAndSortByCustomFieldSafely() {
+        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH201", "Nguyễn Văn An");
+        BatDongSan bds = taoBds(BDS_ID, "BDS306", chuSoHuu, TinhTrangBds.CO_SAN,
+                LoaiBds.NHA_O, ViTri.NGOAI_O, "90.00", "2700000000");
+        KhachHang kh1 = taoKhachHang(202L, "KH202", "Trần Thị Bình");
+        NhuCau nc96 = taoNhuCau(1503L, "NC1503", kh1, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "80", "120", 3_500_000_000L, 4_500_000_000L);
+        NhuCau nc100 = taoNhuCau(1504L, "NC1504", kh1, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "80", "100", 2_500_000_000L, 3_000_000_000L);
 
         when(taiKhoanRepository.findWithChuSoHuuById(ADMIN_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(ADMIN_ACCOUNT_ID, true, false, null)));
         when(batDongSanRepository.findById(BDS_ID)).thenReturn(Optional.of(bds));
         when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.of(chuSoHuu));
-        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+        when(nhuCauRepository.findAll(ArgumentMatchers.<Specification<NhuCau>>any()))
+                .thenReturn(List.of(nc100, nc96));
 
-        NhuCauPhuHopBdsFilter filter = new NhuCauPhuHopBdsFilter(
-                null, null, null, null, null, null, null, null, TrangThaiNhuCau.CHO_DUYET);
+        NhuCauPhuHopBdsPageResponse page1 = nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                ADMIN_ACCOUNT_ID, BDS_ID, 1, 1, "diemPhuHop,asc");
 
-        try (MockedStatic<NhuCauPhuHopBdsSpecification> spec =
-                mockStatic(NhuCauPhuHopBdsSpecification.class, CALLS_REAL_METHODS)) {
-            nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, filter, 0, 10, null);
+        assertEquals(2L, page1.danhSachNhuCau().totalElements());
+        assertEquals(2, page1.danhSachNhuCau().totalPages());
+        assertEquals(1, page1.danhSachNhuCau().content().size());
+        assertEquals("NC1504", page1.danhSachNhuCau().content().get(0).nhuCau().maNc());
 
-            spec.verify(() -> NhuCauPhuHopBdsSpecification.filterNhuCauPhuHop(
-                    eq(bds), eq(filter), eq(TrangThaiNhuCau.CHO_DUYET)));
-        }
+        NhuCauPhuHopBdsPageResponse emptyPage = nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                ADMIN_ACCOUNT_ID, BDS_ID, 5, 10, null);
+        assertTrue(emptyPage.danhSachNhuCau().content().isEmpty());
+        assertEquals(2L, emptyPage.danhSachNhuCau().totalElements());
     }
 
     @Test
     void shouldThrowAuthErrorsWhenCallerInvalidOrCustomer() {
         BusinessException unauth = assertThrows(BusinessException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(null, BDS_ID, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(null, BDS_ID, 0, 10, null));
         assertEquals(HttpStatus.UNAUTHORIZED, unauth.getStatus());
 
         when(taiKhoanRepository.findWithChuSoHuuById(99L))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(99L, true, false, LocalDateTime.now())));
         BusinessException deleted = assertThrows(BusinessException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(99L, BDS_ID, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(99L, BDS_ID, 0, 10, null));
         assertEquals(HttpStatus.UNAUTHORIZED, deleted.getStatus());
 
         when(taiKhoanRepository.findWithChuSoHuuById(STAFF_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(STAFF_ACCOUNT_ID, false, true, null)));
         BusinessException locked = assertThrows(BusinessException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(STAFF_ACCOUNT_ID, BDS_ID, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(STAFF_ACCOUNT_ID, BDS_ID, 0, 10, null));
         assertEquals(HttpStatus.FORBIDDEN, locked.getStatus());
 
-        KhachHang kh = taoKhachHang(OWNER_ID, "KH012", "Nguyễn Văn Minh");
+        KhachHang kh = taoKhachHang(OWNER_ID, "KH201", "Nguyễn Văn An");
         when(taiKhoanRepository.findWithChuSoHuuById(CUSTOMER_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanKhachHang(CUSTOMER_ACCOUNT_ID, kh)));
         BusinessException customer = assertThrows(BusinessException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(CUSTOMER_ACCOUNT_ID, BDS_ID, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(CUSTOMER_ACCOUNT_ID, BDS_ID, 0, 10, null));
         assertEquals(HttpStatus.FORBIDDEN, customer.getStatus());
 
         verify(batDongSanRepository, never()).findById(any());
     }
 
     @Test
-    void shouldThrowNotFoundWhenPropertyOrOwnerMissingOrMismatch() {
+    void shouldThrowNotFoundWhenPropertyOrOwnerMissing() {
         when(taiKhoanRepository.findWithChuSoHuuById(ADMIN_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(ADMIN_ACCOUNT_ID, true, false, null)));
         when(batDongSanRepository.findById(999L)).thenReturn(Optional.empty());
 
         NotFoundException missingBds = assertThrows(NotFoundException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, 999L, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, 999L, 0, 10, null));
         assertEquals("Không tìm thấy bất động sản", missingBds.getMessage());
 
-        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH012", "Nguyễn Văn Minh");
-        BatDongSan bds = taoBds(BDS_ID, "BDS045", chuSoHuu);
+        KhachHang chuSoHuu = taoKhachHang(OWNER_ID, "KH201", "Nguyễn Văn An");
+        BatDongSan bds = taoBds(BDS_ID, "BDS306", chuSoHuu, TinhTrangBds.CO_SAN,
+                LoaiBds.NHA_O, ViTri.NGOAI_O, "90.00", "2700000000");
         when(batDongSanRepository.findById(BDS_ID)).thenReturn(Optional.of(bds));
         when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 10, null));
-
-        when(khachHangRepository.findById(OWNER_ID)).thenReturn(Optional.of(chuSoHuu));
-        NhuCauPhuHopBdsFilter mismatchFilter = new NhuCauPhuHopBdsFilter(
-                999L, null, null, null, null, null, null, null, null);
-        NotFoundException mismatch = assertThrows(NotFoundException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                        ADMIN_ACCOUNT_ID, BDS_ID, mismatchFilter, 0, 10, null));
-        assertEquals("Không tìm thấy bất động sản của khách hàng", mismatch.getMessage());
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 10, null));
     }
 
     @Test
-    void shouldThrowBadRequestWhenPaginationSortOrFilterInvalid() {
+    void shouldThrowBadRequestWhenPaginationOrSortInvalid() {
         when(taiKhoanRepository.findWithChuSoHuuById(ADMIN_ACCOUNT_ID))
                 .thenReturn(Optional.of(taoTaiKhoanNhanVien(ADMIN_ACCOUNT_ID, true, false, null)));
 
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, -1, 10, null));
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 0, null));
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 101, null));
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 10, "unknown,asc"));
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, null, 0, 10, "giaMin,up"));
-
-        NhuCauPhuHopBdsFilter badArea = new NhuCauPhuHopBdsFilter(
-                null, null, null, null, new BigDecimal("100"), new BigDecimal("80"), null, null, null);
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, badArea, 0, 10, null));
-
-        NhuCauPhuHopBdsFilter badPrice = new NhuCauPhuHopBdsFilter(
-                null, null, null, null, null, null, 5_000_000_000L, 3_000_000_000L, null);
-        assertThrows(BadRequestException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                ADMIN_ACCOUNT_ID, BDS_ID, badPrice, 0, 10, null));
-    }
-
-    @Test
-    void shouldEscapeLikeWildcardsSafely() {
-        assertEquals("50!% off!_test!!", NhuCauPhuHopBdsSpecification.escapeLike("50% off_test!"));
+        assertThrows(BadRequestException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, -1, 10, null));
+        assertThrows(BadRequestException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 0, null));
+        assertThrows(BadRequestException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 101, null));
+        assertThrows(BadRequestException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 10, "unknown,asc"));
+        assertThrows(BadRequestException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(ADMIN_ACCOUNT_ID, BDS_ID, 0, 10, "diemPhuHop,up"));
     }
 
     private static KhachHang taoKhachHang(Long id, String maKh, String hoTen) {
@@ -263,34 +275,51 @@ class NhuCauPhuHopBdsServiceTest {
         return tk;
     }
 
-    private static BatDongSan taoBds(Long id, String maBds, KhachHang kh) {
+    private static BatDongSan taoBds(
+            Long id,
+            String maBds,
+            KhachHang kh,
+            TinhTrangBds tinhTrang,
+            LoaiBds loaiBds,
+            ViTri viTri,
+            String dienTich,
+            String gia) {
         BatDongSan bds = new BatDongSan();
         bds.setId(id);
         bds.setMaBds(maBds);
         bds.setKhachHang(kh);
-        bds.setLoaiBds(LoaiBds.NHA_O);
-        bds.setDiaChi("24 Nguyễn Hữu Thọ, Hải Châu, Đà Nẵng");
-        bds.setViTri(ViTri.TRUNG_TAM);
-        bds.setHuong(Huong.DONG_NAM);
-        bds.setDienTich(new BigDecimal("85.00"));
-        bds.setGia(new BigDecimal("3200000000"));
-        bds.setTinhTrang(TinhTrangBds.CO_SAN);
-        bds.setNgayDang(LocalDate.of(2026, 11, 15));
+        bds.setLoaiBds(loaiBds);
+        bds.setDiaChi("Số 31 đường Tố Hữu, quận Hà Đông, Hà Nội");
+        bds.setViTri(viTri);
+        bds.setHuong(Huong.TAY_BAC);
+        bds.setDienTich(new BigDecimal(dienTich));
+        bds.setGia(new BigDecimal(gia));
+        bds.setTinhTrang(tinhTrang);
+        bds.setNgayDang(LocalDate.of(2026, 8, 22));
         return bds;
     }
 
-    private static NhuCau taoNhuCau(Long id, String maNc, KhachHang kh, TrangThaiNhuCau trangThai) {
+    private static NhuCau taoNhuCau(
+            Long id,
+            String maNc,
+            KhachHang kh,
+            LoaiBds loaiBds,
+            ViTri viTri,
+            String dienTichMin,
+            String dienTichMax,
+            Long giaMin,
+            Long giaMax) {
         NhuCau nc = new NhuCau();
         nc.setId(id);
         nc.setMaNc(maNc);
         nc.setKhachHang(kh);
-        nc.setLoaiBds(LoaiBds.NHA_O);
-        nc.setViTri(ViTri.TRUNG_TAM);
-        nc.setDienTichMin(new BigDecimal("70"));
-        nc.setDienTichMax(new BigDecimal("100"));
-        nc.setGiaMin(3_000_000_000L);
-        nc.setGiaMax(3_500_000_000L);
-        nc.setTrangThai(trangThai);
+        nc.setLoaiBds(loaiBds);
+        nc.setViTri(viTri);
+        nc.setDienTichMin(dienTichMin == null ? null : new BigDecimal(dienTichMin));
+        nc.setDienTichMax(dienTichMax == null ? null : new BigDecimal(dienTichMax));
+        nc.setGiaMin(giaMin);
+        nc.setGiaMax(giaMax);
+        nc.setTrangThai(TrangThaiNhuCau.DA_DUYET);
         return nc;
     }
 }

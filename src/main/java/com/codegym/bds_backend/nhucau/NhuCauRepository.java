@@ -20,6 +20,10 @@ public interface NhuCauRepository extends JpaRepository<NhuCau, Long>, JpaSpecif
     @EntityGraph(attributePaths = "khachHang")
     Page<NhuCau> findAll(Specification<NhuCau> spec, Pageable pageable);
 
+    @Override
+    @EntityGraph(attributePaths = "khachHang")
+    List<NhuCau> findAll(Specification<NhuCau> spec);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from NhuCau n join fetch n.khachHang where n.id = :id")
     Optional<NhuCau> findForUpdateWithKhachHangById(@Param("id") Long id);

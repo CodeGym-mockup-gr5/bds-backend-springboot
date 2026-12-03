@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.nhucau;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,9 +18,8 @@ import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
-import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsFilter;
+import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsItemResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauPhuHopBdsPageResponse;
-import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,59 +43,86 @@ class NhuCauPhuHopBdsRepositoryIntegrationTest {
     private Long adminTaiKhoanId;
     private Long staffTaiKhoanId;
     private Long khachTaiKhoanId;
-    private Long chuBdsId;
     private Long bdsChinhId;
+    private Long bdsDaBanId;
+    private Long bdsGiaLonId;
     private Long bdsKhongCoNhuCauId;
     private Long bdsDaXoaId;
+    private Long bdsChuDaXoaId;
 
     @BeforeEach
     void setUp() {
-        NhanVien admin = taoNhanVien("Admin 105", "0988001101", "admin105@example.com", true);
-        adminTaiKhoanId = taoTaiKhoan("tk_admin_105", admin, null).getId();
+        NhanVien admin = taoNhanVien("Admin 97", "0988001101", "admin97@example.com", true);
+        adminTaiKhoanId = taoTaiKhoan("tk_admin_97", admin, null).getId();
 
-        NhanVien staff = taoNhanVien("Staff 105", "0988001102", "staff105@example.com", false);
-        staffTaiKhoanId = taoTaiKhoan("tk_staff_105", staff, null).getId();
+        NhanVien staff = taoNhanVien("Staff 97", "0988001102", "staff97@example.com", false);
+        staffTaiKhoanId = taoTaiKhoan("tk_staff_97", staff, null).getId();
 
-        KhachHang chuBds = taoKhachHang("KH10501", "Nguyễn Văn Minh", "0988001201");
-        chuBdsId = chuBds.getId();
-        khachTaiKhoanId = taoTaiKhoan("tk_kh_10501", null, chuBds).getId();
+        KhachHang chuBds = taoKhachHang("KH97001", "Nguyễn Văn An", "0988001201");
+        khachTaiKhoanId = taoTaiKhoan("tk_kh_97001", null, chuBds).getId();
 
-        KhachHang khMua1 = taoKhachHang("KH10502", "Trần Thị Lan", "0988001202");
-        KhachHang khMua2 = taoKhachHang("KH10503", "Lê Hoàng 50% Nam", "0988001203");
-        KhachHang khDaXoa = taoKhachHang("KH10504", "Phạm Đã Xóa", "0988001204");
+        KhachHang khMua1 = taoKhachHang("KH97002", "Trần Thị Bình", "0988001202");
+        KhachHang khMua2 = taoKhachHang("KH97003", "Lê Hoàng Nam", "0988001203");
+        KhachHang khDaXoa = taoKhachHang("KH97004", "Phạm Đã Xóa", "0988001204");
 
-        BatDongSan bdsChinh = taoBds("BDS10501", chuBds, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "85.00", "3200000000");
+        BatDongSan bdsChinh = taoBds("BDS97001", chuBds, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "4000.00", "2700000000", TinhTrangBds.CO_SAN);
         bdsChinhId = bdsChinh.getId();
 
-        BatDongSan bdsKhongKhop = taoBds("BDS10502", chuBds, LoaiBds.DAT, ViTri.NGOAI_O, "999.00", "99000000000");
+        BatDongSan bdsDaBan = taoBds("BDS97002", chuBds, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "4000.00", "2700000000", TinhTrangBds.DA_BAN);
+        bdsDaBanId = bdsDaBan.getId();
+
+        BatDongSan bdsGiaLon = taoBds(null, chuBds, LoaiBds.DAT, ViTri.TRUNG_TAM,
+                "5000.00", "15000000000", TinhTrangBds.CO_SAN);
+        bdsGiaLonId = bdsGiaLon.getId();
+
+        BatDongSan bdsKhongKhop = taoBds("BDS97004", chuBds, LoaiBds.DAT, ViTri.NGOAI_O,
+                "9999.00", "99000000000", TinhTrangBds.CO_SAN);
         bdsKhongCoNhuCauId = bdsKhongKhop.getId();
 
-        BatDongSan bdsDaXoa = taoBds("BDS10503", chuBds, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "85.00", "3200000000");
+        BatDongSan bdsDaXoa = taoBds("BDS97005", chuBds, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "4000.00", "2700000000", TinhTrangBds.CO_SAN);
         bdsDaXoaId = bdsDaXoa.getId();
 
-        taoNhuCau("NC10501", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Gần trường học", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10502", khMua2, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "80.00", "90.00",
-                null, null, "Ưu tiên mặt tiền", TrangThaiNhuCau.DA_DUYET);
-        NhuCau ncDaXoa = taoNhuCau("NC10503", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Đã xóa mềm", TrangThaiNhuCau.DA_DUYET);
+        BatDongSan bdsChuDaXoa = taoBds("BDS97006", khDaXoa, LoaiBds.NHA_O, ViTri.NGOAI_O,
+                "4000.00", "2700000000", TinhTrangBds.CO_SAN);
+        bdsChuDaXoaId = bdsChuDaXoa.getId();
 
-        taoNhuCau("NC10504", chuBds, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Chính chủ", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10505", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Chờ duyệt", TrangThaiNhuCau.CHO_DUYET);
-        taoNhuCau("NC10506", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Từ chối", TrangThaiNhuCau.TU_CHOI);
-        taoNhuCau("NC10507", khMua1, LoaiBds.DAT, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Khác loại", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10508", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Khác vị trí", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10509", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "90.00", "120.00",
-                3_000_000_000L, 3_500_000_000L, "Lệch diện tích", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10510", khMua1, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                2_000_000_000L, 2_800_000_000L, "Lệch giá", TrangThaiNhuCau.DA_DUYET);
-        taoNhuCau("NC10511", khDaXoa, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "70.00", "100.00",
-                3_000_000_000L, 3_500_000_000L, "Khách đã xóa", TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97001", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97002", khMua2, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4800.00",
+                3_500_000_000L, 4_500_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97003", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                null, null, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97004", khMua2, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "3900.00", "4200.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97005", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "4800.00", "5200.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97006", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_000_000_000L, 2_400_000_000L, TrangThaiNhuCau.DA_DUYET);
+
+        taoNhuCau("NC97007", khMua2, LoaiBds.NHA_O, ViTri.TRUNG_TAM, "3600.00", "4400.00",
+                2_000_000_000L, 2_400_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97008", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_000_000_000L, 2_300_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97009", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "5200.00", "6000.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97010", chuBds, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97011", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.CHO_DUYET);
+        taoNhuCau("NC97012", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.TU_CHOI);
+        taoNhuCau("NC97013", khMua1, LoaiBds.DAT, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        NhuCau ncDaXoa = taoNhuCau("NC97014", khMua1, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+        taoNhuCau("NC97015", khDaXoa, LoaiBds.NHA_O, ViTri.NGOAI_O, "3600.00", "4400.00",
+                2_500_000_000L, 3_000_000_000L, TrangThaiNhuCau.DA_DUYET);
+
+        taoNhuCau("NC97016", khMua1, LoaiBds.DAT, ViTri.TRUNG_TAM, "4800.00", "5200.00",
+                14_000_000_000L, 16_000_000_000L, TrangThaiNhuCau.DA_DUYET);
 
         entityManager.flush();
 
@@ -113,65 +140,61 @@ class NhuCauPhuHopBdsRepositoryIntegrationTest {
     }
 
     @Test
-    void shouldMatchOnlyActiveApprovedDemandsOfOtherCustomers() {
+    void shouldFilterWithToleranceScoreThresholdAndSortDescending() {
         NhuCauPhuHopBdsPageResponse page = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                staffTaiKhoanId, bdsChinhId, null, 0, 10, null);
+                staffTaiKhoanId, bdsChinhId, 0, 10, null);
 
-        List<String> maNcs = page.danhSachNhuCau().content().stream().map(NhuCauResponse::maNc).toList();
-        assertEquals(List.of("NC10502", "NC10501"), maNcs);
-        assertEquals(2L, page.danhSachNhuCau().totalElements());
-        assertEquals("BDS10501", page.batDongSan().maBds());
-        assertEquals("KH10501", page.batDongSan().maKh());
+        List<String> maNcs = page.danhSachNhuCau().content().stream()
+                .map(item -> item.nhuCau().maNc())
+                .toList();
+        List<Integer> scores = page.danhSachNhuCau().content().stream()
+                .map(NhuCauPhuHopBdsItemResponse::diemPhuHop)
+                .toList();
+
+        assertEquals(List.of("NC97001", "NC97002", "NC97003", "NC97004", "NC97005", "NC97006"), maNcs);
+        assertEquals(List.of(100, 96, 90, 75, 71, 67), scores);
+        assertEquals(6L, page.danhSachNhuCau().totalElements());
+        assertEquals("BDS97001", page.batDongSan().maBds());
+        assertEquals("KH97001", page.batDongSan().maKh());
     }
 
     @Test
-    void shouldSupportAdditionalFiltersPaginationAndWildcardEscape() {
-        NhuCauPhuHopBdsFilter wildcardFilter = new NhuCauPhuHopBdsFilter(
-                chuBdsId, "50%", null, null, null, null, null, null, null);
-        NhuCauPhuHopBdsPageResponse wildcardPage = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsChinhId, wildcardFilter, 0, 10, null);
-        assertEquals(List.of("NC10502"),
-                wildcardPage.danhSachNhuCau().content().stream().map(NhuCauResponse::maNc).toList());
+    void shouldSupportLargePricesAndPaginationWithoutMaHienThiFallback() {
+        NhuCauPhuHopBdsPageResponse largePricePage = nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                adminTaiKhoanId, bdsGiaLonId, 0, 10, null);
 
-        NhuCauPhuHopBdsFilter priceRangeFilter = new NhuCauPhuHopBdsFilter(
-                chuBdsId, null, null, null, null, null, 3_000_000_000L, 3_600_000_000L, null);
-        NhuCauPhuHopBdsPageResponse priceRangePage = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsChinhId, priceRangeFilter, 0, 10, null);
-        assertEquals(List.of("NC10501"),
-                priceRangePage.danhSachNhuCau().content().stream().map(NhuCauResponse::maNc).toList());
+        assertNull(largePricePage.batDongSan().maBds());
+        assertEquals(1L, largePricePage.danhSachNhuCau().totalElements());
+        assertEquals("NC97016", largePricePage.danhSachNhuCau().content().get(0).nhuCau().maNc());
+        assertEquals(100, largePricePage.danhSachNhuCau().content().get(0).diemPhuHop());
 
-        NhuCauPhuHopBdsPageResponse paged = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsChinhId, null, 1, 1, "maNc,asc");
-        assertEquals(2L, paged.danhSachNhuCau().totalElements());
-        assertEquals(2, paged.danhSachNhuCau().totalPages());
-        assertEquals("NC10502", paged.danhSachNhuCau().content().get(0).maNc());
-
-        NhuCauPhuHopBdsFilter adminPendingFilter = new NhuCauPhuHopBdsFilter(
-                null, null, null, null, null, null, null, null, TrangThaiNhuCau.CHO_DUYET);
-        NhuCauPhuHopBdsPageResponse pendingPage = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsChinhId, adminPendingFilter, 0, 10, null);
-        assertEquals(List.of("NC10505"),
-                pendingPage.danhSachNhuCau().content().stream().map(NhuCauResponse::maNc).toList());
-
-        NhuCauPhuHopBdsPageResponse staffForcedApproved = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                staffTaiKhoanId, bdsChinhId, adminPendingFilter, 0, 10, null);
-        assertEquals(List.of("NC10502", "NC10501"),
-                staffForcedApproved.danhSachNhuCau().content().stream().map(NhuCauResponse::maNc).toList());
+        NhuCauPhuHopBdsPageResponse page1 = nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                adminTaiKhoanId, bdsChinhId, 1, 2, null);
+        assertEquals(6L, page1.danhSachNhuCau().totalElements());
+        assertEquals(3, page1.danhSachNhuCau().totalPages());
+        assertEquals(List.of("NC97003", "NC97004"),
+                page1.danhSachNhuCau().content().stream().map(item -> item.nhuCau().maNc()).toList());
     }
 
     @Test
-    void shouldHandleEmptyResultsDeletedPropertyAndCustomerRoleCleanly() {
+    void shouldReturnConflictOnSoldNotFoundOnDeletedAndForbiddenOnCustomer() {
+        BusinessException soldError = assertThrows(BusinessException.class,
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(adminTaiKhoanId, bdsDaBanId, 0, 10, null));
+        assertEquals(HttpStatus.CONFLICT, soldError.getStatus());
+        assertEquals("Bất động sản đã bán", soldError.getMessage());
+
         NhuCauPhuHopBdsPageResponse empty = nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsKhongCoNhuCauId, null, 0, 10, null);
+                adminTaiKhoanId, bdsKhongCoNhuCauId, 0, 10, null);
         assertTrue(empty.danhSachNhuCau().content().isEmpty());
         assertEquals(0L, empty.danhSachNhuCau().totalElements());
 
         assertThrows(NotFoundException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                adminTaiKhoanId, bdsDaXoaId, null, 0, 10, null));
+                adminTaiKhoanId, bdsDaXoaId, 0, 10, null));
+        assertThrows(NotFoundException.class, () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
+                adminTaiKhoanId, bdsChuDaXoaId, 0, 10, null));
 
         BusinessException customerDenied = assertThrows(BusinessException.class,
-                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(
-                        khachTaiKhoanId, bdsChinhId, null, 0, 10, null));
+                () -> nhuCauPhuHopBdsService.findNhuCauPhuHop(khachTaiKhoanId, bdsChinhId, 0, 10, null));
         assertEquals(HttpStatus.FORBIDDEN, customerDenied.getStatus());
     }
 
@@ -211,18 +234,24 @@ class NhuCauPhuHopBdsRepositoryIntegrationTest {
     }
 
     private BatDongSan taoBds(
-            String maBds, KhachHang kh, LoaiBds loaiBds, ViTri viTri, String dienTich, String gia) {
+            String maBds,
+            KhachHang kh,
+            LoaiBds loaiBds,
+            ViTri viTri,
+            String dienTich,
+            String gia,
+            TinhTrangBds tinhTrang) {
         BatDongSan bds = new BatDongSan();
         bds.setMaBds(maBds);
         bds.setKhachHang(kh);
         bds.setLoaiBds(loaiBds);
-        bds.setDiaChi("24 Nguyễn Hữu Thọ, Hải Châu, Đà Nẵng");
+        bds.setDiaChi("Số 31 đường Tố Hữu, quận Hà Đông, Hà Nội");
         bds.setViTri(viTri);
-        bds.setHuong(Huong.DONG_NAM);
+        bds.setHuong(Huong.TAY_BAC);
         bds.setDienTich(new BigDecimal(dienTich));
         bds.setGia(new BigDecimal(gia));
-        bds.setTinhTrang(TinhTrangBds.CO_SAN);
-        bds.setNgayDang(LocalDate.of(2026, 11, 15));
+        bds.setTinhTrang(tinhTrang);
+        bds.setNgayDang(LocalDate.of(2026, 8, 22));
         entityManager.persist(bds);
         return bds;
     }
@@ -236,7 +265,6 @@ class NhuCauPhuHopBdsRepositoryIntegrationTest {
             String dienTichMax,
             Long giaMin,
             Long giaMax,
-            String ghiChu,
             TrangThaiNhuCau trangThai) {
         NhuCau nc = new NhuCau();
         nc.setMaNc(maNc);
@@ -247,7 +275,6 @@ class NhuCauPhuHopBdsRepositoryIntegrationTest {
         nc.setDienTichMax(new BigDecimal(dienTichMax));
         nc.setGiaMin(giaMin);
         nc.setGiaMax(giaMax);
-        nc.setGhiChu(ghiChu);
         nc.setTrangThai(trangThai);
         entityManager.persist(nc);
         return nc;
