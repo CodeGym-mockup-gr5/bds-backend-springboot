@@ -280,6 +280,36 @@ class KhachHangServiceTest {
     }
 
     @Test
+    void shouldThrowBadRequestWhenCreatingSellerWithoutSoCccd() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        CreateKhachHangRequest req = new CreateKhachHangRequest(
+                "Nguyễn Văn An", false, true, null, null, null, "0912345678", null, null, null);
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> khachHangService.createKhachHang(req, adminPrincipal()));
+
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        assertEquals("Khách bán cần có số CCCD", ex.getErrors().get(0).message());
+    }
+
+    @Test
+    void shouldAllowCreatingBuyerOnlyWithoutSoCccd() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.saveAndFlush(any(KhachHang.class))).thenAnswer(inv -> {
+            KhachHang saved = inv.getArgument(0);
+            saved.setId(20L);
+            return saved;
+        });
+        CreateKhachHangRequest req = new CreateKhachHangRequest(
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", null, "   ", null);
+
+        KhachHangResponse res = khachHangService.createKhachHang(req, adminPrincipal());
+
+        assertEquals("KH020", res.maKh());
+        assertNull(res.soCccd());
+    }
+
+    @Test
     void shouldUpdateKhachHangAndKeepSoCccdUnchangedAndApproveWhenEnablingSeller() {
         KhachHang kh = sampleKhachHang(12L);
         kh.setLaKhBan(false);
@@ -293,7 +323,7 @@ class KhachHangServiceTest {
 
         UpdateKhachHangRequest req = new UpdateKhachHangRequest(
                 "Nguyễn Văn Bình", true, true, LocalDate.of(1990, 1, 1), GioiTinh.NAM,
-                "Đà Nẵng", "0988777666", "moi@example.com");
+                "Đà Nẵng", "0988777666", "moi@example.com", "009999999999");
 
         KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
 
@@ -302,6 +332,65 @@ class KhachHangServiceTest {
         assertEquals("moi@example.com", res.email());
         assertEquals("001234567890", res.soCccd());
         assertEquals(TrangThaiDuyet.DA_DUYET, res.trangThaiDuyet());
+    }
+
+    @Test
+    void shouldAllowSettingSoCccdOnceWhenUpdatingKhachHangWithoutSoCccd() {
+        KhachHang kh = sampleKhachHang(12L);
+        kh.setLaKhBan(false);
+        kh.setSoCccd(null);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.countSoCccdIncludingDeleted("009988776655", 12L)).thenReturn(0L);
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, true, null, null, null, "0912345678", "an@example.com", "009988776655");
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertEquals("009988776655", res.soCccd());
+        assertTrue(res.laKhBan());
+        assertEquals(TrangThaiDuyet.DA_DUYET, res.trangThaiDuyet());
+    }
+
+    @Test
+    void shouldThrowConflictWhenSettingDuplicateSoCccdOnUpdate() {
+        KhachHang kh = sampleKhachHang(12L);
+        kh.setSoCccd(null);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.countSoCccdIncludingDeleted("009988776655", 12L)).thenReturn(1L);
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, true, null, null, null, "0912345678", "an@example.com", "009988776655");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenEnablingSellerWithoutSoCccdOnUpdate() {
+        KhachHang kh = sampleKhachHang(12L);
+        kh.setLaKhBan(false);
+        kh.setSoCccd(null);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, true, null, null, null, "0912345678", "an@example.com", null);
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals("soCccd", ex.getErrors().get(0).field());
+        assertEquals("Khách bán cần có số CCCD", ex.getErrors().get(0).message());
     }
 
     @Test
@@ -314,7 +403,7 @@ class KhachHangServiceTest {
         when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.of(tk));
 
         UpdateKhachHangRequest req = new UpdateKhachHangRequest(
-                "Nguyễn Văn An", true, false, null, null, null, "0912345678", null);
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", null, null);
 
         BadRequestException ex = assertThrows(BadRequestException.class,
                 () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
@@ -408,7 +497,7 @@ class KhachHangServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(nhanVienTaiKhoan(2L, false)));
         JwtPrincipal demotedAdmin = new JwtPrincipal(2L, "nv01", List.of("ROLE_NHAN_VIEN", "ROLE_ADMIN"));
         UpdateKhachHangRequest req = new UpdateKhachHangRequest(
-                "Nguyễn Văn An", true, false, null, null, null, "0912345678", null);
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", null, null);
 
         BusinessException updateEx = assertThrows(BusinessException.class,
                 () -> khachHangService.updateKhachHang(12L, req, demotedAdmin));
