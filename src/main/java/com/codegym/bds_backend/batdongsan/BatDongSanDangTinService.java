@@ -58,10 +58,16 @@ public class BatDongSanDangTinService {
             khachHang.setLyDoTuChoi(null);
         }
 
+        if ((request.viDo() == null) != (request.kinhDo() == null)) {
+            throw new BadRequestException("Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ");
+        }
+
         BatDongSan bds = new BatDongSan();
         bds.setKhachHang(khachHang);
         bds.setLoaiBds(request.loaiBds());
         bds.setDiaChi(request.diaChi());
+        bds.setViDo(request.viDo());
+        bds.setKinhDo(request.kinhDo());
         bds.setViTri(request.viTri());
         bds.setHuong(request.huong());
         bds.setDienTich(request.dienTich());
@@ -159,7 +165,9 @@ public class BatDongSanDangTinService {
                 bds.getTinhTrang(),
                 bds.getNgayDang(),
                 bds.getGhiChu(),
-                hinhAnhDtos
+                hinhAnhDtos,
+                bds.getViDo(),
+                bds.getKinhDo()
         );
     }
 }

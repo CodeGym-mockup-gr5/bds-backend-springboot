@@ -24,5 +24,7 @@ public record BatDongSanResponse(
         TinhTrangBds tinhTrang,
         LocalDate ngayDang,
         String ghiChu,
-        List<HinhAnhBdsDto> danhSachHinhAnh
+        List<HinhAnhBdsDto> danhSachHinhAnh,
+        BigDecimal viDo,
+        BigDecimal kinhDo
 ) {}
