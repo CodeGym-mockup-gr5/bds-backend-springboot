@@ -429,4 +429,94 @@ class NhuCauKhachHangServiceTest {
         assertFalse(khachHang.isLaKhMua());
         verify(nhuCauRepository, never()).saveAndFlush(any());
     }
+
+    @Test
+    void shouldDeleteNhuCauChoDuyetCuaToi() {
+        kiemTraXoaNhuCauCuaToiVoiTrangThai(TrangThaiNhuCau.CHO_DUYET);
+    }
+
+    @Test
+    void shouldDeleteNhuCauDaDuyetCuaToi() {
+        kiemTraXoaNhuCauCuaToiVoiTrangThai(TrangThaiNhuCau.DA_DUYET);
+    }
+
+    @Test
+    void shouldDeleteNhuCauTuChoiCuaToi() {
+        kiemTraXoaNhuCauCuaToiVoiTrangThai(TrangThaiNhuCau.TU_CHOI);
+    }
+
+    private void kiemTraXoaNhuCauCuaToiVoiTrangThai(TrangThaiNhuCau trangThai) {
+        nhuCau.setTrangThai(trangThai);
+        khachHang.setLaKhMua(true);
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(401L)).thenReturn(Optional.of(nhuCau));
+
+        nhuCauKhachHangService.deleteNhuCau(2L, 401L);
+
+        verify(nhuCauRepository).delete(nhuCau);
+        assertTrue(khachHang.isLaKhMua());
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenXoaNhuCauKhongTonTai() {
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(999L)).thenReturn(Optional.empty());
+
+        NotFoundException loi = assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.deleteNhuCau(2L, 999L));
+
+        assertEquals("Không tìm thấy nhu cầu", loi.getMessage());
+        verify(nhuCauRepository, never()).delete(any(NhuCau.class));
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenXoaNhuCauCuaKhachKhac() {
+        KhachHang nguoiKhac = new KhachHang();
+        nguoiKhac.setId(207L);
+        nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(nguoiKhac)));
+        when(nhuCauRepository.findForUpdateWithKhachHangById(401L)).thenReturn(Optional.of(nhuCau));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.deleteNhuCau(2L, 401L));
+
+        assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+        assertEquals("Bạn chỉ được xóa nhu cầu của chính mình", loi.getMessage());
+        verify(nhuCauRepository, never()).delete(any(NhuCau.class));
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenXoaNhuCauKhiTaiKhoanKhongTonTai() {
+        when(taiKhoanRepository.findWithChuSoHuuById(99L)).thenReturn(Optional.empty());
+
+        NotFoundException loi = assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.deleteNhuCau(99L, 401L));
+
+        assertEquals("Không tìm thấy tài khoản", loi.getMessage());
+        verify(nhuCauRepository, never()).delete(any(NhuCau.class));
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenXoaNhuCauKhiKhachHangDaXoaMem() {
+        khachHang.setDeletedAt(LocalDateTime.now());
+        when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
+
+        NotFoundException loi = assertThrows(NotFoundException.class,
+                () -> nhuCauKhachHangService.deleteNhuCau(2L, 401L));
+
+        assertEquals("Không tìm thấy tài khoản", loi.getMessage());
+        verify(nhuCauRepository, never()).delete(any(NhuCau.class));
+    }
+
+    @Test
+    void shouldThrowForbiddenWhenNhanVienXoaNhuCauCuaToi() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien()));
+
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> nhuCauKhachHangService.deleteNhuCau(1L, 401L));
+
+        assertEquals(HttpStatus.FORBIDDEN, loi.getStatus());
+        assertEquals("Chức năng này chỉ dành cho khách hàng", loi.getMessage());
+        verify(nhuCauRepository, never()).delete(any(NhuCau.class));
+    }
 }

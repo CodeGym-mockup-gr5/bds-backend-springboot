@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -102,5 +103,18 @@ public class NhuCauKhachHangController {
             @AuthenticationPrincipal JwtPrincipal principal) {
         return ApiResponse.ok(nhuCauKhachHangService.resubmitNhuCau(principal.userId(), nhuCauId, request),
                 "Gửi lại nhu cầu thành công");
+    }
+
+    @DeleteMapping("/me/nhu-cau/{nhuCauId}")
+    @PreAuthorize("hasRole('KHACH_HANG')")
+    @Operation(summary = "Khách hàng xóa nhu cầu của chính mình",
+            description = "Xóa mềm nhu cầu ở mọi trạng thái (CHO_DUYET, DA_DUYET, TU_CHOI). "
+                    + "Không thay đổi trạng thái là khách mua của khách hàng. "
+                    + "Trả 404 nếu không tìm thấy, 403 nếu là nhu cầu của khách khác.")
+    public ApiResponse<Void> deleteNhuCau(
+            @PathVariable Long nhuCauId,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        nhuCauKhachHangService.deleteNhuCau(principal.userId(), nhuCauId);
+        return ApiResponse.ok(null, "Xóa nhu cầu thành công");
     }
 }
