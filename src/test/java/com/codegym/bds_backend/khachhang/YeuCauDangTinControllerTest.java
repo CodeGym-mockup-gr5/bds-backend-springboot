@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.codegym.bds_backend.auth.JwtPrincipal;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.khachhang.dto.YeuCauDangTinResponse;
 import java.util.List;
@@ -62,6 +63,19 @@ class YeuCauDangTinControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success", is(false)))
                 .andExpect(jsonPath("$.message", is("Yêu cầu đang chờ Admin duyệt")));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenKhachHangChuaCoCccd() throws Exception {
+        when(yeuCauDangTinService.createYeuCauDangTin(5L))
+                .thenThrow(BadRequestException.fieldError(
+                        "soCccd", "Vui lòng bổ sung số CCCD trước khi gửi yêu cầu"));
+
+        mockMvc.perform(post(URL).with(user(5L, "ROLE_KHACH_HANG")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.errors[0].field", is("soCccd")))
+                .andExpect(jsonPath("$.errors[0].message", is("Vui lòng bổ sung số CCCD trước khi gửi yêu cầu")));
     }
 
     @Test

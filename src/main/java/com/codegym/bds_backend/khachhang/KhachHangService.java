@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class KhachHangService {
     private static final String MSG_NOT_FOUND = "Không tìm thấy khách hàng";
     private static final String MSG_CHON_LOAI_KH = "Vui lòng chọn ít nhất một loại khách hàng";
+    private static final String MSG_KHACH_BAN_CAN_CCCD = "Khách bán cần có số CCCD";
     private static final String MSG_TAI_KHOAN_NOT_FOUND = "Không tìm thấy tài khoản";
     private static final String MSG_TAI_KHOAN_BI_KHOA = "Tài khoản đã bị khóa";
     private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
@@ -96,6 +97,9 @@ public class KhachHangService {
         }
 
         String soCccd = request.soCccd();
+        if (request.laKhBan() && soCccd == null) {
+            throw BadRequestException.fieldError("soCccd", MSG_KHACH_BAN_CAN_CCCD);
+        }
         if (soCccd != null && khachHangRepository.countAllSoCccdIncludingDeleted(soCccd) > 0) {
             throw BusinessException.fieldConflict("soCccd", "Số CCCD đã tồn tại");
         }
@@ -144,18 +148,29 @@ public class KhachHangService {
             }
         }
 
+        String newSoCccd = request.soCccd();
+        if (request.laKhBan() && newSoCccd == null) {
+            throw BadRequestException.fieldError("soCccd", MSG_KHACH_BAN_CAN_CCCD);
+        }
+        if (newSoCccd != null && !newSoCccd.equals(kh.getSoCccd())
+                && khachHangRepository.countSoCccdIncludingDeleted(newSoCccd, id) > 0) {
+            throw BusinessException.fieldConflict("soCccd", "Số CCCD đã tồn tại");
+        }
+
         boolean vuaBatKhachBan = !kh.isLaKhBan() && request.laKhBan();
         kh.setHoTen(request.hoTen().trim());
         kh.setLaKhMua(request.laKhMua());
         kh.setLaKhBan(request.laKhBan());
         if (vuaBatKhachBan) {
             kh.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+            kh.setLyDoTuChoi(null);
         }
         kh.setNgaySinh(request.ngaySinh());
         kh.setGioiTinh(request.gioiTinh());
         kh.setDiaChi(request.diaChi());
         kh.setSoDienThoai(request.soDienThoai().trim());
         kh.setEmail(newEmail);
+        kh.setSoCccd(newSoCccd);
 
         kh = khachHangRepository.save(kh);
         log.info("Cập nhật thông tin khách hàng thành công, id: {}", id);

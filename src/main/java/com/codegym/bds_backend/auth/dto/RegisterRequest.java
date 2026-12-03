@@ -26,8 +26,8 @@ public record RegisterRequest(
         @ValidPassword
         @Schema(description = PasswordPolicy.SCHEMA_DESCRIPTION)
         String matKhau,
-        @Schema(description = "Khách muốn đăng tin bán. true thì tài khoản chờ Admin duyệt mới được đăng tin; "
-                + "bỏ trống hoặc false coi như không đăng ký bán",
+        @Schema(description = "Khách muốn đăng tin bán. true thì bắt buộc nhập soCccd và tài khoản chờ Admin "
+                + "duyệt mới được đăng tin; bỏ trống hoặc false coi như không đăng ký bán",
                 example = "false")
         Boolean muonDangTinBan) {
 }

@@ -218,6 +218,7 @@ class GoiYBatDongSanServiceTest {
         assertEquals(3, ketQua.get(0).lyDo().size());
         assertEquals(99, ketQua.get(9).diemPhuHop());
         assertNotNull(ketQua.get(0).batDongSan().tenChuSoHuu());
+        assertNotNull(ketQua.get(0).batDongSan().maKh());
     }
 
     @Test
@@ -237,6 +238,7 @@ class GoiYBatDongSanServiceTest {
         assertEquals("https://anh/30-1.jpg", ketQua.get(0).batDongSan().anhDaiDien());
         assertNull(ketQua.get(0).batDongSan().khachHangId());
         assertNull(ketQua.get(0).batDongSan().tenChuSoHuu());
+        assertNull(ketQua.get(0).batDongSan().maKh());
         verify(hinhAnhBdsRepository).findByBatDongSanIds(List.of(30L));
     }
 }

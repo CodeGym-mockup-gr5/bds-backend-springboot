@@ -34,6 +34,8 @@ public class BatDongSanDangTinService {
     private static final String MSG_CHUA_DANG_KY_BAN =
             "Tài khoản chưa đăng ký đăng tin bán. Vui lòng gửi yêu cầu đăng tin để Admin duyệt";
     private static final String MSG_CHO_DUYET = "Tài khoản đang chờ Admin duyệt để đăng tin bán";
+    private static final String MSG_BI_TU_CHOI =
+            "Yêu cầu đăng tin bán đã bị từ chối. Vui lòng cập nhật thông tin và gửi lại yêu cầu";
 
     private final BatDongSanRepository batDongSanRepository;
     private final KhachHangRepository khachHangRepository;
@@ -48,8 +50,12 @@ public class BatDongSanDangTinService {
             checkQuyenDangTinBan(khachHang);
         } else {
             khachHang = findKhachHangDuocDangThay(request);
+            if (khachHang.getSoCccd() == null || khachHang.getSoCccd().isBlank()) {
+                throw BadRequestException.fieldError("soCccd", "Khách bán cần có số CCCD");
+            }
             khachHang.setLaKhBan(true);
             khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+            khachHang.setLyDoTuChoi(null);
         }
 
         BatDongSan bds = new BatDongSan();
@@ -111,6 +117,9 @@ public class BatDongSanDangTinService {
     private static void checkQuyenDangTinBan(KhachHang khachHang) {
         if (!khachHang.isLaKhBan()) {
             throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHUA_DANG_KY_BAN);
+        }
+        if (khachHang.getTrangThaiDuyet() == TrangThaiDuyet.TU_CHOI) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_BI_TU_CHOI);
         }
         if (khachHang.getTrangThaiDuyet() != TrangThaiDuyet.DA_DUYET) {
             throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHO_DUYET);

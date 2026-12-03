@@ -23,8 +23,9 @@ public class YeuCauDangTinController {
     @PostMapping
     @PreAuthorize("hasRole('KHACH_HANG')")
     @Operation(summary = "Khách hàng đang đăng nhập gửi yêu cầu đăng tin bán",
-            description = "Chỉ khách hàng. Khách chưa đăng ký bán sẽ chuyển sang chờ Admin duyệt (CHO_DUYET). "
-                    + "Trả 409 nếu yêu cầu đang chờ duyệt hoặc tài khoản đã được duyệt đăng tin bán.")
+            description = "Chỉ khách hàng. Khách chưa đăng ký bán hoặc đã bị từ chối (TU_CHOI) sẽ chuyển sang "
+                    + "chờ Admin duyệt (CHO_DUYET), lý do từ chối cũ bị xóa. Trả 400 nếu khách chưa có số CCCD, "
+                    + "409 nếu yêu cầu đang chờ duyệt hoặc tài khoản đã được duyệt đăng tin bán.")
     public ApiResponse<YeuCauDangTinResponse> createYeuCauDangTin(@AuthenticationPrincipal JwtPrincipal principal) {
         return ApiResponse.ok(
                 yeuCauDangTinService.createYeuCauDangTin(principal.userId()),

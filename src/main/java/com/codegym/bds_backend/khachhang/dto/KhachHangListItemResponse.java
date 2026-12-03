@@ -12,6 +12,8 @@ public record KhachHangListItemResponse(
         boolean laKhMua,
         boolean laKhBan,
         TrangThaiDuyet trangThaiDuyet,
+        @Schema(description = "Lý do Admin từ chối yêu cầu đăng tin bán, chỉ có khi trangThaiDuyet = TU_CHOI")
+        String lyDoTuChoi,
         String soDienThoai,
         String email) {
 
@@ -23,6 +25,7 @@ public record KhachHangListItemResponse(
                 khachHang.isLaKhMua(),
                 khachHang.isLaKhBan(),
                 khachHang.getTrangThaiDuyet(),
+                khachHang.getLyDoTuChoi(),
                 khachHang.getSoDienThoai(),
                 khachHang.getEmail());
     }

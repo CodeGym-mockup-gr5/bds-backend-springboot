@@ -238,7 +238,8 @@ class BatDongSanControllerIntegrationTest {
         mockMvc.perform(get(URL + "/301").with(khachHang201()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.tinhTrang", is("DA_BAN")))
-                .andExpect(jsonPath("$.data.chuSoHuu.maKh", is("KH201")));
+                .andExpect(jsonPath("$.data.chuSoHuu.hoTen", is("Nguyễn Văn An")))
+                .andExpect(jsonPath("$.data.chuSoHuu.maKh", nullValue()));
 
         mockMvc.perform(get(URL + "/303").with(khachHang201()))
                 .andExpect(status().isOk())
@@ -250,7 +251,8 @@ class BatDongSanControllerIntegrationTest {
         mockMvc.perform(get(URL).param("khachHangId", "201").param("size", "100").with(khachHang201()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].maBds", hasItems("BDS306")))
-                .andExpect(jsonPath("$.data.content[*].maKh", everyItem(is("KH201"))));
+                .andExpect(jsonPath("$.data.content[*].tenChuSoHuu", everyItem(is("Nguyễn Văn An"))))
+                .andExpect(jsonPath("$.data.content[*].maKh", everyItem(nullValue())));
 
         mockMvc.perform(get(URL).param("khachHangId", "203").with(khachHang201()))
                 .andExpect(status().isOk())

@@ -61,7 +61,9 @@ class KhachHangProfileControllerTest {
                 "048195000123",
                 true,
                 false,
-                TrangThaiDuyet.DA_DUYET);
+                TrangThaiDuyet.DA_DUYET,
+                null,
+                true);
         when(khachHangProfileService.getProfileKhachHang(5L)).thenReturn(response);
 
         mockMvc.perform(get(URL).with(user(5L, "ROLE_KHACH_HANG")))
@@ -70,7 +72,35 @@ class KhachHangProfileControllerTest {
                 .andExpect(jsonPath("$.message", is("Lấy thông tin cá nhân thành công")))
                 .andExpect(jsonPath("$.data.maKh", is("MKH-0020")))
                 .andExpect(jsonPath("$.data.hoTen", is("Trần Thị Hoa")))
-                .andExpect(jsonPath("$.data.trangThaiDuyet", is("DA_DUYET")));
+                .andExpect(jsonPath("$.data.trangThaiDuyet", is("DA_DUYET")))
+                .andExpect(jsonPath("$.data.coTheSuaThongTinDinhDanh", is(true)));
+    }
+
+    @Test
+    void shouldReturnLyDoTuChoiInProfileWhenKhachBiTuChoi() throws Exception {
+        KhachHangProfileResponse response = new KhachHangProfileResponse(
+                20L,
+                "KH020",
+                "Trần Thị Hoa",
+                null,
+                null,
+                null,
+                "0905123456",
+                "hoa.tran@example.com",
+                "048195000123",
+                true,
+                true,
+                TrangThaiDuyet.TU_CHOI,
+                "Số CCCD không khớp với giấy tờ",
+                true);
+        when(khachHangProfileService.getProfileKhachHang(5L)).thenReturn(response);
+
+        mockMvc.perform(get(URL).with(user(5L, "ROLE_KHACH_HANG")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.laKhBan", is(true)))
+                .andExpect(jsonPath("$.data.trangThaiDuyet", is("TU_CHOI")))
+                .andExpect(jsonPath("$.data.lyDoTuChoi", is("Số CCCD không khớp với giấy tờ")))
+                .andExpect(jsonPath("$.data.coTheSuaThongTinDinhDanh", is(true)));
     }
 
     @Test
@@ -96,7 +126,7 @@ class KhachHangProfileControllerTest {
     }
 
     @Test
-    void shouldUpdateProfileAndIgnoreLockedEmailPhoneWhilePassingSoCccd() throws Exception {
+    void shouldUpdateProfileAndPassThongTinDinhDanhToService() throws Exception {
         KhachHangProfileResponse response = new KhachHangProfileResponse(
                 20L,
                 "MKH-0020",
@@ -104,12 +134,14 @@ class KhachHangProfileControllerTest {
                 LocalDate.of(1995, 8, 15),
                 GioiTinh.NU,
                 "10 Lê Lợi, Đà Nẵng",
-                "0905123456",
-                "hoa.tran@example.com",
+                "0999888777",
+                "moi@example.com",
                 "048195000123",
                 true,
                 false,
-                TrangThaiDuyet.DA_DUYET);
+                TrangThaiDuyet.DA_DUYET,
+                null,
+                true);
         when(khachHangProfileService.updateProfileKhachHang(eq(5L), any(UpdateKhachHangProfileRequest.class)))
                 .thenReturn(response);
 
@@ -120,7 +152,7 @@ class KhachHangProfileControllerTest {
                   "gioiTinh": "NU",
                   "diaChi": "10 Lê Lợi, Đà Nẵng",
                   "soDienThoai": "0999888777",
-                  "email": "fake@example.com",
+                  "email": " Moi@Example.com ",
                   "soCccd": "048195000123"
                 }
                 """;
@@ -132,8 +164,8 @@ class KhachHangProfileControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.message", is("Cập nhật thông tin cá nhân thành công")))
-                .andExpect(jsonPath("$.data.soDienThoai", is("0905123456")))
-                .andExpect(jsonPath("$.data.email", is("hoa.tran@example.com")))
+                .andExpect(jsonPath("$.data.soDienThoai", is("0999888777")))
+                .andExpect(jsonPath("$.data.email", is("moi@example.com")))
                 .andExpect(jsonPath("$.data.soCccd", is("048195000123")));
 
         verify(khachHangProfileService).updateProfileKhachHang(
@@ -143,6 +175,8 @@ class KhachHangProfileControllerTest {
                         LocalDate.of(1995, 8, 15),
                         GioiTinh.NU,
                         "10 Lê Lợi, Đà Nẵng",
+                        "0999888777",
+                        "moi@example.com",
                         "048195000123"));
     }
 
@@ -152,6 +186,8 @@ class KhachHangProfileControllerTest {
                 {
                   "hoTen": "",
                   "ngaySinh": "2099-01-01",
+                  "soDienThoai": "12345",
+                  "email": "khong-hop-le",
                   "soCccd": "12345"
                 }
                 """;
@@ -175,6 +211,8 @@ class KhachHangProfileControllerTest {
         String body = """
                 {
                   "hoTen": "Trần Thị Hoa",
+                  "soDienThoai": "0905123456",
+                  "email": "hoa.tran@example.com",
                   "soCccd": "048195000888"
                 }
                 """;
@@ -190,10 +228,54 @@ class KhachHangProfileControllerTest {
     }
 
     @Test
+    void shouldReturnConflictWhenThongTinDinhDanhLocked() throws Exception {
+        when(khachHangProfileService.updateProfileKhachHang(eq(5L), any(UpdateKhachHangProfileRequest.class)))
+                .thenThrow(BusinessException.fieldConflict(
+                        "email", "Thông tin định danh đã khóa, vui lòng liên hệ quản lý"));
+
+        String body = """
+                {
+                  "hoTen": "Trần Thị Hoa",
+                  "soDienThoai": "0905123456",
+                  "email": "moi@example.com"
+                }
+                """;
+
+        mockMvc.perform(put(URL)
+                        .with(user(5L, "ROLE_KHACH_HANG"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Thông tin định danh đã khóa, vui lòng liên hệ quản lý")))
+                .andExpect(jsonPath("$.errors[0].field", is("email")));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenSoDienThoaiMissing() throws Exception {
+        String body = """
+                {
+                  "hoTen": "Trần Thị Hoa",
+                  "email": "hoa.tran@example.com"
+                }
+                """;
+
+        mockMvc.perform(put(URL)
+                        .with(user(5L, "ROLE_KHACH_HANG"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field", is("soDienThoai")));
+
+        verify(khachHangProfileService, never()).updateProfileKhachHang(any(), any());
+    }
+
+    @Test
     void shouldReturnForbiddenWhenNonKhachHangUpdatesProfile() throws Exception {
         String body = """
                 {
-                  "hoTen": "Trần Thị Hoa"
+                  "hoTen": "Trần Thị Hoa",
+                  "soDienThoai": "0905123456"
                 }
                 """;
 
@@ -216,7 +298,8 @@ class KhachHangProfileControllerTest {
     void shouldReturnUnauthorizedWhenAnonymousUpdatesProfile() throws Exception {
         String body = """
                 {
-                  "hoTen": "Trần Thị Hoa"
+                  "hoTen": "Trần Thị Hoa",
+                  "soDienThoai": "0905123456"
                 }
                 """;
 

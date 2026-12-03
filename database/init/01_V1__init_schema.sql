@@ -77,12 +77,14 @@ CREATE TABLE khach_hang (
     so_dien_thoai   VARCHAR(10)  NOT NULL,
     email           VARCHAR(254) NULL,
     so_cccd         CHAR(12)     NULL,
+    ly_do_tu_choi   VARCHAR(255) NULL,
     deleted_at      DATETIME     NULL,
     CONSTRAINT pk_khach_hang PRIMARY KEY (id),
     CONSTRAINT uq_khach_hang_ma UNIQUE (ma_kh),
     CONSTRAINT uq_khach_hang_cccd UNIQUE (so_cccd),
     CONSTRAINT ck_khach_hang_gioi_tinh CHECK (gioi_tinh IS NULL OR gioi_tinh IN ('NAM', 'NU')),
-    CONSTRAINT ck_khach_hang_trang_thai_duyet CHECK (trang_thai_duyet IN ('CHO_DUYET', 'DA_DUYET')),
+    CONSTRAINT ck_khach_hang_trang_thai_duyet CHECK (trang_thai_duyet IN ('CHO_DUYET', 'DA_DUYET', 'TU_CHOI')),
+    CONSTRAINT ck_khach_hang_ly_do_tu_choi CHECK (ly_do_tu_choi IS NULL OR trang_thai_duyet = 'TU_CHOI'),
     CONSTRAINT ck_khach_hang_sdt CHECK (so_dien_thoai REGEXP '^0[0-9]{9}$'),
     CONSTRAINT ck_khach_hang_cccd CHECK (so_cccd IS NULL OR so_cccd REGEXP '^[0-9]{12}$')
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

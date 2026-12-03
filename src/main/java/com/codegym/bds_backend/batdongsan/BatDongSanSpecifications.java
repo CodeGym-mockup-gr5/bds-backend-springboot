@@ -1,19 +1,18 @@
 package com.codegym.bds_backend.batdongsan;
 
+import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanSearchRequest;
+import com.codegym.bds_backend.common.util.LikeEscaper;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
 public final class BatDongSanSpecifications {
-
-    private static final char MYSQL_SAFE_LIKE_ESCAPE = '!';
 
     private BatDongSanSpecifications() {
     }
@@ -32,10 +31,29 @@ public final class BatDongSanSpecifications {
                 predicates.add(cb.equal(root.get("khachHang").get("id"), khachHangId));
             }
             if (StringUtils.hasText(request.tuKhoa())) {
-                String pattern = "%" + escapeLike(request.tuKhoa().trim().toLowerCase(Locale.ROOT)) + "%";
+                String pattern = LikeEscaper.containsPattern(request.tuKhoa());
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.<String>get("maBds")), pattern, MYSQL_SAFE_LIKE_ESCAPE),
-                        cb.like(cb.lower(root.<String>get("diaChi")), pattern, MYSQL_SAFE_LIKE_ESCAPE)));
+                        cb.like(cb.lower(root.<String>get("maBds")), pattern, LikeEscaper.ESCAPE_CHAR),
+                        cb.like(cb.lower(root.<String>get("diaChi")), pattern, LikeEscaper.ESCAPE_CHAR)));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+    public static Specification<BatDongSan> filterBatDongSanQuanLy(BatDongSanQuanLySearchRequest request) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (StringUtils.hasText(request.maBds())) {
+                String pattern = LikeEscaper.containsPattern(request.maBds());
+                predicates.add(cb.like(cb.lower(root.<String>get("maBds")), pattern, LikeEscaper.ESCAPE_CHAR));
+            }
+            if (StringUtils.hasText(request.maKh())) {
+                String pattern = LikeEscaper.containsPattern(request.maKh());
+                predicates.add(cb.like(
+                        cb.lower(root.get("khachHang").<String>get("maKh")), pattern, LikeEscaper.ESCAPE_CHAR));
+            }
+            if (request.tinhTrang() != null && !request.tinhTrang().isEmpty()) {
+                predicates.add(root.get("tinhTrang").in(request.tinhTrang()));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
@@ -56,12 +74,5 @@ public final class BatDongSanSpecifications {
         if (to != null) {
             predicates.add(cb.lessThanOrEqualTo(root.<BigDecimal>get(attribute), to));
         }
-    }
-
-    static String escapeLike(String value) {
-        return value
-                .replace(String.valueOf(MYSQL_SAFE_LIKE_ESCAPE), "" + MYSQL_SAFE_LIKE_ESCAPE + MYSQL_SAFE_LIKE_ESCAPE)
-                .replace("%", MYSQL_SAFE_LIKE_ESCAPE + "%")
-                .replace("_", MYSQL_SAFE_LIKE_ESCAPE + "_");
     }
 }

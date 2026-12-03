@@ -1,5 +1,8 @@
 package com.codegym.bds_backend.khachhang;
 
+import com.codegym.bds_backend.auth.JwtPrincipal;
+import com.codegym.bds_backend.auth.TaiKhoan;
+import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
@@ -11,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,11 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class KhachHangDuyetService {
     private static final String MSG_KHONG_CHO_DUYET = "Khách hàng không ở trạng thái chờ duyệt";
+    private static final String MSG_CHUA_DANG_NHAP = "Vui lòng đăng nhập";
+    private static final String MSG_TAI_KHOAN_NOT_FOUND = "Không tìm thấy tài khoản";
+    private static final String MSG_TAI_KHOAN_BI_KHOA = "Tài khoản đã bị khóa";
+    private static final String MSG_KHONG_CO_QUYEN = "Bạn không có quyền thực hiện chức năng này";
 
     private final KhachHangRepository khachHangRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
 
     @Transactional(readOnly = true)
-    public PageResponse<KhachHangChoDuyetResponse> getDanhSachKhachHangChoDuyet(Pageable pageable) {
+    public PageResponse<KhachHangChoDuyetResponse> getDanhSachKhachHangChoDuyet(
+            Pageable pageable, JwtPrincipal principal) {
+        kiemTraAdminHopLe(principal);
         Pageable theoIdTangDan = PageRequest.of(
                 pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.ASC, "id"));
         return PageResponse.of(khachHangRepository
@@ -32,20 +43,58 @@ public class KhachHangDuyetService {
     }
 
     @Transactional
-    public DuyetKhachHangResponse approveKhachHang(Long id) {
-        KhachHang khachHang = khachHangRepository.findById(id)
+    public DuyetKhachHangResponse approveKhachHang(Long id, JwtPrincipal principal) {
+        kiemTraAdminHopLe(principal);
+        KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
+        khachHang.setLyDoTuChoi(null);
+        log.info("Admin duyệt đăng tin bán cho khách hàng {}", khachHang.getId());
+        return toDuyetResponse(khachHang);
+    }
+
+    @Transactional
+    public DuyetKhachHangResponse rejectKhachHang(Long id, String lyDo, JwtPrincipal principal) {
+        kiemTraAdminHopLe(principal);
+        KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
+        khachHang.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
+        khachHang.setLyDoTuChoi(lyDo.trim());
+        log.info("Admin từ chối đăng tin bán của khách hàng {}", khachHang.getId());
+        return toDuyetResponse(khachHang);
+    }
+
+    private KhachHang findKhachHangChoDuyetForUpdate(Long id) {
+        KhachHang khachHang = khachHangRepository.findForUpdateById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
         if (!khachHang.isLaKhBan() || khachHang.getTrangThaiDuyet() != TrangThaiDuyet.CHO_DUYET) {
             throw new BusinessException(MSG_KHONG_CHO_DUYET);
         }
-        khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
-        log.info("Admin duyệt đăng tin bán cho khách hàng {}", khachHang.getId());
+        return khachHang;
+    }
+
+    private void kiemTraAdminHopLe(JwtPrincipal principal) {
+        if (principal == null || principal.userId() == null) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, MSG_CHUA_DANG_NHAP);
+        }
+        TaiKhoan taiKhoan = taiKhoanRepository
+                .findWithChuSoHuuById(principal.userId())
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .orElseThrow(() -> new NotFoundException(MSG_TAI_KHOAN_NOT_FOUND));
+        if (taiKhoan.isBiKhoa()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_TAI_KHOAN_BI_KHOA);
+        }
+        if (taiKhoan.getNhanVien() == null || !taiKhoan.getNhanVien().isLaAdmin()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_KHONG_CO_QUYEN);
+        }
+    }
+
+    private static DuyetKhachHangResponse toDuyetResponse(KhachHang khachHang) {
         return new DuyetKhachHangResponse(khachHang.getId(), khachHang.getMaKh(), khachHang.isLaKhBan(),
-                khachHang.getTrangThaiDuyet().name());
+                khachHang.getTrangThaiDuyet().name(), khachHang.getLyDoTuChoi());
     }
 
     private static KhachHangChoDuyetResponse toChoDuyetResponse(KhachHang khachHang) {
         return new KhachHangChoDuyetResponse(khachHang.getId(), khachHang.getMaKh(), khachHang.getHoTen(),
-                khachHang.getSoDienThoai(), khachHang.getEmail());
+                khachHang.getSoDienThoai(), khachHang.getEmail(), khachHang.getSoCccd(),
+                khachHang.getLyDoTuChoi());
     }
 }
