@@ -57,7 +57,10 @@ public class BatDongSanService {
         Map<Long, String> anhDaiDien = findAnhDaiDien(page.getContent());
 
         return PageResponse.of(page.map(bds -> batDongSanMapper.toListItemResponse(
-                bds, anhDaiDien.get(bds.getId()), canViewChuSoHuu(bds, laNoiBo, khachHangDangNhapId))));
+                bds,
+                anhDaiDien.get(bds.getId()),
+                canViewChuSoHuu(bds, laNoiBo, khachHangDangNhapId),
+                laNoiBo)));
     }
 
     public BatDongSanDetailResponse getChiTietBatDongSan(Long id) {
@@ -70,7 +73,7 @@ public class BatDongSanService {
                 .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
         boolean hienSoDienThoai = currentUser.isAdmin() || isChuSoHuu(bds, khachHangDangNhapId);
         return batDongSanMapper.toDetailResponse(
-                bds, canViewChuSoHuu(bds, laNoiBo, khachHangDangNhapId), hienSoDienThoai);
+                bds, canViewChuSoHuu(bds, laNoiBo, khachHangDangNhapId), laNoiBo, hienSoDienThoai);
     }
 
     private Long resolveKhachHangFilter(Long khachHangId, boolean laNoiBo, Long khachHangDangNhapId) {
