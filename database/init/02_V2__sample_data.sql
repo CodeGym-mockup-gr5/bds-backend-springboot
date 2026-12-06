@@ -98,8 +98,10 @@ SELECT tb.id,
        CASE WHEN tk.nhan_vien_id = tb.nguoi_tao_id THEN NOW() ELSE NULL END
 FROM thong_bao tb
 CROSS JOIN tai_khoan tk
+LEFT JOIN nhan_vien nv ON nv.id = tk.nhan_vien_id AND nv.deleted_at IS NULL
+LEFT JOIN khach_hang kh ON kh.id = tk.khach_hang_id AND kh.deleted_at IS NULL
 WHERE tb.deleted_at IS NULL
-  AND tk.bi_khoa = FALSE;
+  AND (nv.id IS NOT NULL OR kh.id IS NOT NULL);
 
 INSERT INTO bieu_mau (id, ma_bm, ten_bieu_mau, noi_dung, duong_dan_tep) VALUES
   (1, 'HS001', 'Hợp đồng đặt cọc', 'Mẫu hợp đồng đặt cọc mua bán bất động sản', '/files/bieu-mau/hop-dong-dat-coc.docx'),
