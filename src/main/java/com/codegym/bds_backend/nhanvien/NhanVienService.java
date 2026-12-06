@@ -3,6 +3,7 @@ package com.codegym.bds_backend.nhanvien;
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class NhanVienService {
+    private static final String TRUONG_LA_ADMIN = "laAdmin";
+
     private final NhanVienRepository nhanVienRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final TaiKhoanService taiKhoanService;
@@ -48,6 +51,10 @@ public class NhanVienService {
 
     @Transactional
     public NhanVienResponse createNhanVien(CreateNhanVienRequest request) {
+        if (Boolean.TRUE.equals(request.laAdmin())) {
+            throw BadRequestException.fieldError(TRUONG_LA_ADMIN, "Không thể tạo tài khoản Admin qua chức năng này");
+        }
+
         String hoTen = request.hoTen().trim();
         String email = request.email().trim().toLowerCase();
         String soDienThoai = request.soDienThoai().trim();
@@ -77,7 +84,7 @@ public class NhanVienService {
         nv.setSoDienThoai(soDienThoai);
         nv.setEmail(email);
         nv.setChucVu(request.chucVu());
-        nv.setLaAdmin(Boolean.TRUE.equals(request.laAdmin()));
+        nv.setLaAdmin(false);
 
         nv = nhanVienRepository.saveAndFlush(nv);
         nv.setMaNv(MaHienThi.format(MaHienThi.NHAN_VIEN, nv.getId()));
@@ -88,9 +95,13 @@ public class NhanVienService {
     }
 
     @Transactional
-    public NhanVienResponse updateNhanVien(Long id, UpdateNhanVienRequest request, JwtPrincipal principal) {
+    public NhanVienResponse updateNhanVien(Long id, UpdateNhanVienRequest request) {
         NhanVien nv = nhanVienRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân viên"));
+
+        if (request.laAdmin() != null && request.laAdmin() != nv.isLaAdmin()) {
+            throw BadRequestException.fieldError(TRUONG_LA_ADMIN, "Không thể thay đổi quyền Admin");
+        }
 
         String newEmail = request.email().trim().toLowerCase();
         String newPhone = request.soDienThoai().trim();
@@ -115,10 +126,6 @@ public class NhanVienService {
         nv.setGioiTinh(request.gioiTinh());
         nv.setDiaChi(request.diaChi().trim());
         nv.setChucVu(request.chucVu());
-        if (request.laAdmin() != null) {
-            validateThayDoiQuyenAdmin(nv, request.laAdmin(), principal);
-            nv.setLaAdmin(request.laAdmin());
-        }
 
         nv = nhanVienRepository.save(nv);
         log.info("Cập nhật thông tin nhân viên thành công, id: {}", id);
@@ -140,31 +147,5 @@ public class NhanVienService {
 
         nhanVienRepository.delete(nv);
         log.info("Xóa mềm nhân viên thành công, id: {}", id);
-    }
-
-    private void validateThayDoiQuyenAdmin(NhanVien nv, boolean laAdminMoi, JwtPrincipal principal) {
-        boolean dangHaQuyen = nv.isLaAdmin() && !laAdminMoi;
-        if (!dangHaQuyen) {
-            return;
-        }
-        validateKhongTuHaQuyenChinhMinh(nv, principal);
-        validateKhongHaQuyenAdminCuoiCung();
-    }
-
-    private void validateKhongTuHaQuyenChinhMinh(NhanVien nv, JwtPrincipal principal) {
-        if (principal == null || principal.userId() == null) {
-            return;
-        }
-        taiKhoanRepository.findWithChuSoHuuById(principal.userId()).ifPresent(tk -> {
-            if (tk.getNhanVien() != null && tk.getNhanVien().getId().equals(nv.getId())) {
-                throw new BusinessException("Admin không thể tự hạ quyền Admin của chính mình");
-            }
-        });
-    }
-
-    private void validateKhongHaQuyenAdminCuoiCung() {
-        if (nhanVienRepository.countByLaAdminTrue() <= 1) {
-            throw new BusinessException("Không thể bỏ quyền Admin cuối cùng của hệ thống");
-        }
     }
 }

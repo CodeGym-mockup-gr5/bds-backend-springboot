@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.nhanvien;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +16,7 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
 import com.codegym.bds_backend.common.enums.GioiTinh;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
@@ -28,11 +30,13 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
 class NhanVienServiceTest {
@@ -106,7 +110,7 @@ class NhanVienServiceTest {
                 "0912345680",
                 "c.le@example.com",
                 ChucVu.NHAN_VIEN,
-                false,
+                null,
                 "c.le");
 
         when(nhanVienRepository.existsEmailIgnoreCaseIncludingDeleted("c.le@example.com")).thenReturn(false);
@@ -119,10 +123,35 @@ class NhanVienServiceTest {
 
         NhanVienResponse response = service.createNhanVien(request);
 
+        ArgumentCaptor<NhanVien> captor = ArgumentCaptor.forClass(NhanVien.class);
+        verify(nhanVienRepository).saveAndFlush(captor.capture());
+        assertFalse(captor.getValue().isLaAdmin());
         assertNotNull(response);
         assertEquals("MNV-010", response.maNv());
         assertEquals("Lê Văn C", response.hoTen());
         verify(taiKhoanService).createTaiKhoanChoNhanVien(saved, "c.le");
+    }
+
+    @Test
+    void createNhanVien_laAdminTrue_nemLoi400() {
+        CreateNhanVienRequest request = new CreateNhanVienRequest(
+                "Lê Văn C",
+                LocalDate.of(1995, 5, 20),
+                GioiTinh.NAM,
+                "123 Nguyễn Huệ",
+                "0912345680",
+                "c@example.com",
+                ChucVu.NHAN_VIEN,
+                true,
+                null);
+
+        BadRequestException e = assertThrows(BadRequestException.class, () -> service.createNhanVien(request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+        assertEquals("laAdmin", e.getErrors().get(0).field());
+        assertEquals("Không thể tạo tài khoản Admin qua chức năng này", e.getErrors().get(0).message());
+        verify(nhanVienRepository, never()).saveAndFlush(any());
+        verify(taiKhoanService, never()).createTaiKhoanChoNhanVien(any(), any());
     }
 
     @Test
@@ -207,16 +236,16 @@ class NhanVienServiceTest {
                 "0987654321",
                 "moi@example.com",
                 ChucVu.KE_TOAN,
-                true);
+                false);
 
-        NhanVienResponse response = service.updateNhanVien(1L, request, null);
+        NhanVienResponse response = service.updateNhanVien(1L, request);
 
         assertNotNull(response);
         assertEquals("Mới", response.hoTen());
         assertEquals("moi@example.com", response.email());
         assertEquals("0987654321", response.soDienThoai());
         assertEquals(ChucVu.KE_TOAN, response.chucVu());
-        assertTrue(response.laAdmin());
+        assertFalse(response.laAdmin());
     }
 
     @Test
@@ -235,7 +264,7 @@ class NhanVienServiceTest {
                 ChucVu.NHAN_VIEN,
                 false);
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.updateNhanVien(1L, request, null));
+        BusinessException e = assertThrows(BusinessException.class, () -> service.updateNhanVien(1L, request));
         assertEquals("Email đã được sử dụng", e.getMessage());
     }
 
@@ -255,7 +284,7 @@ class NhanVienServiceTest {
                 ChucVu.NHAN_VIEN,
                 false);
 
-        BusinessException e = assertThrows(BusinessException.class, () -> service.updateNhanVien(1L, request, null));
+        BusinessException e = assertThrows(BusinessException.class, () -> service.updateNhanVien(1L, request));
         assertEquals("Số điện thoại đã được sử dụng", e.getMessage());
     }
 
@@ -302,20 +331,67 @@ class NhanVienServiceTest {
     }
 
     @Test
-    void updateNhanVien_haQuyenAdminCuoiCung_nemLoi() {
-        NhanVien nv = new NhanVien();
-        nv.setId(1L);
-        nv.setEmail("a@x.com");
-        nv.setSoDienThoai("0900000000");
-        nv.setLaAdmin(true);
+    void updateNhanVien_nhanVienThuongGuiLaAdminTrue_nemLoi400() {
+        NhanVien nv = createSampleNhanVien(1L, "MNV-001", "Tên", "a@x.com", "0900000000");
         when(nhanVienRepository.findById(1L)).thenReturn(Optional.of(nv));
-        when(nhanVienRepository.countByLaAdminTrue()).thenReturn(1L);
 
-        UpdateNhanVienRequest req = new UpdateNhanVienRequest(
+        BadRequestException e = assertThrows(
+                BadRequestException.class, () -> service.updateNhanVien(1L, updateRequest(true)));
+
+        assertLoiThayDoiQuyenAdmin(e);
+        assertFalse(nv.isLaAdmin());
+        verify(nhanVienRepository, never()).save(any());
+    }
+
+    @Test
+    void updateNhanVien_adminGuiLaAdminFalse_nemLoi400() {
+        NhanVien admin = createSampleNhanVien(1L, "MNV-001", "Admin", "a@x.com", "0900000000");
+        admin.setLaAdmin(true);
+        when(nhanVienRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        BadRequestException e = assertThrows(
+                BadRequestException.class, () -> service.updateNhanVien(1L, updateRequest(false)));
+
+        assertLoiThayDoiQuyenAdmin(e);
+        assertTrue(admin.isLaAdmin());
+        verify(nhanVienRepository, never()).save(any());
+    }
+
+    @Test
+    void updateNhanVien_khongGuiLaAdmin_giuNguyenQuyenAdmin() {
+        NhanVien admin = createSampleNhanVien(1L, "MNV-001", "Admin", "a@x.com", "0900000000");
+        admin.setLaAdmin(true);
+        when(nhanVienRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(nhanVienRepository.save(any(NhanVien.class))).thenAnswer(i -> i.getArgument(0));
+
+        NhanVienResponse response = service.updateNhanVien(1L, updateRequest(null));
+
+        assertTrue(response.laAdmin());
+        assertEquals(ChucVu.TRUONG_PHONG, response.chucVu());
+    }
+
+    @Test
+    void updateNhanVien_khongGuiLaAdmin_nhanVienThuongVanLaNhanVien() {
+        NhanVien nv = createSampleNhanVien(1L, "MNV-001", "Tên", "a@x.com", "0900000000");
+        when(nhanVienRepository.findById(1L)).thenReturn(Optional.of(nv));
+        when(nhanVienRepository.save(any(NhanVien.class))).thenAnswer(i -> i.getArgument(0));
+
+        NhanVienResponse response = service.updateNhanVien(1L, updateRequest(null));
+
+        assertFalse(response.laAdmin());
+    }
+
+    private static UpdateNhanVienRequest updateRequest(Boolean laAdmin) {
+        return new UpdateNhanVienRequest(
                 "Tên", LocalDate.of(1990, 1, 1), GioiTinh.NAM, "HN",
-                "0900000000", "a@x.com", ChucVu.TRUONG_PHONG, false);
+                "0900000000", "a@x.com", ChucVu.TRUONG_PHONG, laAdmin);
+    }
 
-        assertThrows(BusinessException.class, () -> service.updateNhanVien(1L, req, null));
+    private static void assertLoiThayDoiQuyenAdmin(BadRequestException e) {
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatus());
+        assertEquals(1, e.getErrors().size());
+        assertEquals("laAdmin", e.getErrors().get(0).field());
+        assertEquals("Không thể thay đổi quyền Admin", e.getErrors().get(0).message());
     }
 
     private static NhanVien createSampleNhanVien(
