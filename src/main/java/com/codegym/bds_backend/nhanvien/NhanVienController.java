@@ -72,10 +72,9 @@ public class NhanVienController {
     @Operation(summary = "Cập nhật thông tin nhân viên")
     public ApiResponse<NhanVienResponse> putCapNhatNhanVien(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateNhanVienRequest request,
-            @AuthenticationPrincipal JwtPrincipal principal) {
+            @Valid @RequestBody UpdateNhanVienRequest request) {
         return ApiResponse.ok(
-                nhanVienService.updateNhanVien(id, request, principal),
+                nhanVienService.updateNhanVien(id, request),
                 "Cập nhật thông tin nhân viên thành công");
     }
 
