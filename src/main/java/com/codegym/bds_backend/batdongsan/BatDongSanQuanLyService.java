@@ -11,6 +11,7 @@ import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
@@ -36,6 +37,8 @@ public class BatDongSanQuanLyService {
     static final String MSG_DANG_CO_GIAO_DICH = "Không thể xóa bất động sản đang có giao dịch xử lý";
     static final String MSG_DA_CO_LICH_SU_GIAO_DICH = "Không thể xóa bất động sản đã có lịch sử giao dịch";
     static final String MSG_SAP_XEP = "Tiêu chí sắp xếp không hợp lệ";
+    static final String MSG_KHOANG_DIEN_TICH = BatDongSanService.MSG_KHOANG_DIEN_TICH;
+    static final String MSG_KHOANG_GIA = BatDongSanService.MSG_KHOANG_GIA;
 
     private static final Set<String> SORTABLE_FIELDS = Set.of("ngayDang", "id", "maBds", "tinhTrang");
     private static final String DEFAULT_SORT_FIELD = "ngayDang";
@@ -51,7 +54,11 @@ public class BatDongSanQuanLyService {
         kiemTraTaiKhoanNoiBoConHieuLuc(taiKhoanId);
         BatDongSanQuanLySearchRequest effectiveRequest = request != null
                 ? request
-                : new BatDongSanQuanLySearchRequest(null, null, null, null, null, null);
+                : new BatDongSanQuanLySearchRequest(
+                        null, null, null, null, null, null, null, null, null, null, null, null, null);
+        validateKhoang("dienTichDen", effectiveRequest.dienTichTu(), effectiveRequest.dienTichDen(),
+                MSG_KHOANG_DIEN_TICH);
+        validateKhoang("giaDen", effectiveRequest.giaTu(), effectiveRequest.giaDen(), MSG_KHOANG_GIA);
         Pageable pageable = taoPageable(effectiveRequest);
 
         Page<BatDongSanQuanLyItemResponse> page = batDongSanRepository
@@ -123,8 +130,17 @@ public class BatDongSanQuanLyService {
                 khachHangId,
                 maKh,
                 tenChuSoHuu,
+                bds.getLoaiBds(),
+                bds.getDienTich(),
+                bds.getGia(),
                 bds.getTinhTrang(),
                 bds.getNgayDang());
+    }
+
+    private static void validateKhoang(String field, BigDecimal from, BigDecimal to, String message) {
+        if (from != null && to != null && from.compareTo(to) > 0) {
+            throw BadRequestException.fieldError(field, message);
+        }
     }
 
     private static String resolveMaBds(BatDongSan bds) {

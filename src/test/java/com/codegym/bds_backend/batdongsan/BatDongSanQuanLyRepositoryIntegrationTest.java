@@ -10,6 +10,7 @@ import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.common.enums.ViTri;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.giaodich.GiaoDich;
@@ -20,6 +21,7 @@ import com.codegym.bds_backend.nhanvien.NhanVien;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,7 +86,7 @@ class BatDongSanQuanLyRepositoryIntegrationTest {
         PageResponse<BatDongSanQuanLyItemResponse> theoMaBds =
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
                         staffTaiKhoanId,
-                        new BatDongSanQuanLySearchRequest("bds980", null, null, 0, 10, null));
+                        timTheoMa("bds980", null, null));
         assertThat(theoMaBds.totalElements()).isEqualTo(4L);
         assertThat(theoMaBds.content()).extracting(BatDongSanQuanLyItemResponse::maBds)
                 .containsExactly("BDS9804", "BDS9803", "BDS9802", "BDS9801");
@@ -92,23 +94,84 @@ class BatDongSanQuanLyRepositoryIntegrationTest {
         PageResponse<BatDongSanQuanLyItemResponse> theoMaKhVaTrangThai =
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
                         staffTaiKhoanId,
-                        new BatDongSanQuanLySearchRequest(
-                                null, "kh9801", Set.of(TinhTrangBds.CO_SAN), 0, 10, null));
+                        timTheoMa(null, "kh9801", Set.of(TinhTrangBds.CO_SAN)));
         assertThat(theoMaKhVaTrangThai.totalElements()).isEqualTo(1L);
         assertThat(theoMaKhVaTrangThai.content().get(0).maBds()).isEqualTo("BDS9801");
 
         PageResponse<BatDongSanQuanLyItemResponse> caHaiTrangThai =
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
                         adminTaiKhoanId,
-                        new BatDongSanQuanLySearchRequest(
-                                null, "kh9801", Set.of(TinhTrangBds.CO_SAN, TinhTrangBds.DA_BAN), 0, 10, null));
+                        timTheoMa(null, "kh9801", Set.of(TinhTrangBds.CO_SAN, TinhTrangBds.DA_BAN)));
         assertThat(caHaiTrangThai.totalElements()).isEqualTo(2L);
 
         PageResponse<BatDongSanQuanLyItemResponse> wildcard =
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
                         staffTaiKhoanId,
-                        new BatDongSanQuanLySearchRequest("%", null, null, 0, 10, null));
+                        timTheoMa("%", null, null));
         assertThat(wildcard.totalElements()).isZero();
+    }
+
+    @Test
+    void shouldFilterByEachPropertyAttribute() {
+        taoBdsKhacThuocTinh();
+
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().loaiBds(LoaiBds.DAT))))
+                .containsExactly("BDS9806", "BDS9805");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().viTri(ViTri.NGOAI_O))))
+                .containsExactly("BDS9805");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().huong(Huong.NAM))))
+                .containsExactly("BDS9806");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().dienTichTu("100"))))
+                .containsExactly("BDS9806", "BDS9804", "BDS9803", "BDS9802", "BDS9801");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().dienTichDen("100"))))
+                .containsExactly("BDS9805", "BDS9804", "BDS9803", "BDS9802", "BDS9801");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().giaTu("5000000000"))))
+                .containsExactly("BDS9806");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh().giaDen("1000000000"))))
+                .containsExactly("BDS9805");
+    }
+
+    @Test
+    void shouldCombinePropertyAttributeFiltersWithExistingFilters() {
+        taoBdsKhacThuocTinh();
+
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh()
+                .dienTichTu("60").dienTichDen("150").giaTu("2000000000").giaDen("4000000000"))))
+                .containsExactly("BDS9804", "BDS9803", "BDS9802", "BDS9801");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh()
+                .loaiBds(LoaiBds.DAT).tinhTrang(Set.of(TinhTrangBds.CO_SAN)))))
+                .containsExactly("BDS9805");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh()
+                .maKh("kh9801").loaiBds(LoaiBds.NHA_O).giaDen("3000000000")
+                .tinhTrang(Set.of(TinhTrangBds.DA_BAN)))))
+                .containsExactly("BDS9802");
+        assertThat(maBdsCua(timTheoThuocTinh(new ThuocTinh()
+                .loaiBds(LoaiBds.DAT).viTri(ViTri.TRUNG_TAM).huong(Huong.NAM)
+                .dienTichTu("150").giaTu("5000000000"))))
+                .containsExactly("BDS9806");
+        assertThat(timTheoThuocTinh(new ThuocTinh().loaiBds(LoaiBds.DAT).viTri(ViTri.NGOAI_O).huong(Huong.NAM))
+                .totalElements()).isZero();
+    }
+
+    @Test
+    void shouldReturnLoaiBdsDienTichAndGiaInResponse() {
+        taoBdsKhacThuocTinh();
+
+        BatDongSanQuanLyItemResponse item = timTheoThuocTinh(new ThuocTinh().viTri(ViTri.NGOAI_O)).content().get(0);
+
+        assertThat(item.loaiBds()).isEqualTo(LoaiBds.DAT);
+        assertThat(item.dienTich()).isEqualByComparingTo("50");
+        assertThat(item.gia()).isEqualByComparingTo("1000000000");
+    }
+
+    @Test
+    void shouldRejectRangeWhenFromGreaterThanTo() {
+        assertThatThrownBy(() -> timTheoThuocTinh(new ThuocTinh().dienTichTu("150").dienTichDen("100")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Khoảng diện tích không hợp lệ");
+        assertThatThrownBy(() -> timTheoThuocTinh(new ThuocTinh().giaTu("5000000000").giaDen("1000000000")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Khoảng giá không hợp lệ");
     }
 
     @Test
@@ -138,6 +201,100 @@ class BatDongSanQuanLyRepositoryIntegrationTest {
                 .setParameter("id", bdsCoSanKhongGdId)
                 .getSingleResult();
         assertThat(imageCount.longValue()).isEqualTo(1L);
+    }
+
+    private BatDongSanQuanLySearchRequest timTheoMa(String maBds, String maKh, Set<TinhTrangBds> tinhTrang) {
+        return new BatDongSanQuanLySearchRequest(
+                maBds, maKh, tinhTrang, null, null, null, null, null, null, null, 0, 10, null);
+    }
+
+    private PageResponse<BatDongSanQuanLyItemResponse> timTheoThuocTinh(ThuocTinh thuocTinh) {
+        return batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(adminTaiKhoanId, thuocTinh.toRequest());
+    }
+
+    private static List<String> maBdsCua(PageResponse<BatDongSanQuanLyItemResponse> page) {
+        return page.content().stream().map(BatDongSanQuanLyItemResponse::maBds).toList();
+    }
+
+    private void taoBdsKhacThuocTinh() {
+        KhachHang khBan = taoKhachHang("KH9804", "Đỗ Thị Đất", "0988102104", false, true);
+        BatDongSan bdsDatNgoaiO = taoBds("BDS9805", khBan, TinhTrangBds.CO_SAN, LocalDate.of(2026, 11, 24));
+        capNhatThuocTinh(bdsDatNgoaiO, ViTri.NGOAI_O, Huong.TAY, "50", "1000000000");
+        BatDongSan bdsDatTrungTam = taoBds("BDS9806", khBan, TinhTrangBds.DA_BAN, LocalDate.of(2026, 11, 25));
+        capNhatThuocTinh(bdsDatTrungTam, ViTri.TRUNG_TAM, Huong.NAM, "200", "8000000000");
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    private static void capNhatThuocTinh(BatDongSan bds, ViTri viTri, Huong huong, String dienTich, String gia) {
+        bds.setLoaiBds(LoaiBds.DAT);
+        bds.setViTri(viTri);
+        bds.setHuong(huong);
+        bds.setDienTich(new BigDecimal(dienTich));
+        bds.setGia(new BigDecimal(gia));
+    }
+
+    private static final class ThuocTinh {
+        private String maKh;
+        private Set<TinhTrangBds> tinhTrang;
+        private LoaiBds loaiBds;
+        private ViTri viTri;
+        private Huong huong;
+        private BigDecimal dienTichTu;
+        private BigDecimal dienTichDen;
+        private BigDecimal giaTu;
+        private BigDecimal giaDen;
+
+        ThuocTinh maKh(String value) {
+            maKh = value;
+            return this;
+        }
+
+        ThuocTinh tinhTrang(Set<TinhTrangBds> value) {
+            tinhTrang = value;
+            return this;
+        }
+
+        ThuocTinh loaiBds(LoaiBds value) {
+            loaiBds = value;
+            return this;
+        }
+
+        ThuocTinh viTri(ViTri value) {
+            viTri = value;
+            return this;
+        }
+
+        ThuocTinh huong(Huong value) {
+            huong = value;
+            return this;
+        }
+
+        ThuocTinh dienTichTu(String value) {
+            dienTichTu = new BigDecimal(value);
+            return this;
+        }
+
+        ThuocTinh dienTichDen(String value) {
+            dienTichDen = new BigDecimal(value);
+            return this;
+        }
+
+        ThuocTinh giaTu(String value) {
+            giaTu = new BigDecimal(value);
+            return this;
+        }
+
+        ThuocTinh giaDen(String value) {
+            giaDen = new BigDecimal(value);
+            return this;
+        }
+
+        BatDongSanQuanLySearchRequest toRequest() {
+            return new BatDongSanQuanLySearchRequest(
+                    "bds98", maKh, tinhTrang, loaiBds, viTri, huong,
+                    dienTichTu, dienTichDen, giaTu, giaDen, 0, 10, null);
+        }
     }
 
     private NhanVien taoNhanVien(String hoTen, String sdt, String email, boolean laAdmin) {

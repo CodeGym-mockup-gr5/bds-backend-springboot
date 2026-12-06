@@ -32,7 +32,8 @@ public class BatDongSanQuanLyController {
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
     @Operation(
             summary = "Xem danh sách bất động sản (Admin và nhân viên)",
-            description = "Lọc theo mã bất động sản, mã khách hàng, tình trạng (0, 1 hoặc 2 giá trị CO_SAN/DA_BAN); "
+            description = "Lọc theo mã bất động sản, mã khách hàng, tình trạng (0, 1 hoặc 2 giá trị CO_SAN/DA_BAN), "
+                    + "loại, vị trí, hướng, khoảng diện tích, khoảng giá (VND); "
                     + "phân trang mặc định 10 bản ghi/trang và sắp xếp mới nhất trước. "
                     + "Chỉ Admin và nhân viên được phép truy cập.")
     public ApiResponse<PageResponse<BatDongSanQuanLyItemResponse>> getDanhSachBatDongSanQuanLy(
