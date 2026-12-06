@@ -1,9 +1,9 @@
 package com.codegym.bds_backend.nhanvien.dto;
 
 import com.codegym.bds_backend.common.enums.GioiTinh;
+import com.codegym.bds_backend.nhanvien.validation.DuTuoiLaoDong;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -15,7 +15,7 @@ public record UpdateNhanVienProfileRequest(
         String hoTen,
 
         @NotNull(message = "Xin mời nhập đầy đủ thông tin")
-        @Past(message = "Ngày sinh phải trong quá khứ")
+        @DuTuoiLaoDong
         LocalDate ngaySinh,
 
         @NotNull(message = "Xin mời nhập đầy đủ thông tin")
