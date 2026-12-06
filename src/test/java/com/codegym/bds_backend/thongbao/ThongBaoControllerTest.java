@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,9 +18,14 @@ import com.codegym.bds_backend.common.exception.GlobalExceptionHandler;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.DanhDauTatCaDaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -265,5 +271,83 @@ class ThongBaoControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Không tồn tại dữ liệu để xóa"));
+    }
+
+    @Test
+    void findThongBaoCuaToi_traVe200() throws Exception {
+        ThongBaoCuaToiResponse item = new ThongBaoCuaToiResponse(
+                10L,
+                1L,
+                LocalDate.of(2026, 10, 1),
+                "Lịch nghỉ lễ cuối năm",
+                "Nội dung",
+                "Nguyễn Thành Long",
+                false,
+                null,
+                LocalDateTime.of(2026, 10, 1, 9, 0));
+        when(thongBaoService.findThongBaoCuaToi(eq(101L), eq(true), any(Pageable.class)))
+                .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/v1/thong-bao/cua-toi")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("chiChuaDoc", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.content[0].thongBaoId").value(1L))
+                .andExpect(jsonPath("$.data.content[0].daXem").value(false));
+    }
+
+    @Test
+    void countChuaDoc_traVe200() throws Exception {
+        when(thongBaoService.countChuaDoc(101L)).thenReturn(new SoChuaDocResponse(5L));
+
+        mockMvc.perform(get("/api/v1/thong-bao/chua-doc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.soChuaDoc").value(5));
+    }
+
+    @Test
+    void markDaDoc_hopLe_traVe200() throws Exception {
+        ThongBaoCuaToiResponse item = new ThongBaoCuaToiResponse(
+                10L,
+                1L,
+                LocalDate.of(2026, 10, 1),
+                "Lịch nghỉ lễ cuối năm",
+                "Nội dung",
+                "Nguyễn Thành Long",
+                true,
+                LocalDateTime.of(2026, 10, 1, 10, 0),
+                LocalDateTime.of(2026, 10, 1, 9, 0));
+        when(thongBaoService.markDaDoc(1L, 101L)).thenReturn(item);
+
+        mockMvc.perform(patch("/api/v1/thong-bao/1/da-doc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.daXem").value(true))
+                .andExpect(jsonPath("$.message").value("Đã đánh dấu thông báo là đã đọc"));
+    }
+
+    @Test
+    void markDaDoc_khongTonTai_traVe404() throws Exception {
+        when(thongBaoService.markDaDoc(999L, 101L))
+                .thenThrow(new NotFoundException("Không tìm thấy thông báo"));
+
+        mockMvc.perform(patch("/api/v1/thong-bao/999/da-doc"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Không tìm thấy thông báo"));
+    }
+
+    @Test
+    void markAllDaDoc_traVe200() throws Exception {
+        when(thongBaoService.markAllDaDoc(101L)).thenReturn(new DanhDauTatCaDaDocResponse(3));
+
+        mockMvc.perform(patch("/api/v1/thong-bao/da-doc-tat-ca"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.soDaCapNhat").value(3))
+                .andExpect(jsonPath("$.message").value("Đã đánh dấu tất cả thông báo là đã đọc"));
     }
 }

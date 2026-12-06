@@ -21,4 +21,8 @@ public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, Long> {
 
     @Query("select t from TaiKhoan t left join fetch t.nhanVien left join fetch t.khachHang where t.id = :id")
     Optional<TaiKhoan> findWithChuSoHuuById(@Param("id") Long id);
+
+    @Query("select t from TaiKhoan t left join t.nhanVien nv left join t.khachHang kh "
+            + "where t.biKhoa = false and (nv.id is not null or kh.id is not null)")
+    List<TaiKhoan> findAllDangHoatDong();
 }

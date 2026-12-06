@@ -91,6 +91,16 @@ INSERT INTO thong_bao (ngay, ten_thong_bao, noi_dung, nguoi_tao_id) VALUES
   ('2026-10-15', 'Cập nhật tỷ lệ hoa hồng', 'Tỷ lệ hoa hồng áp dụng cho giao dịch mới được điều chỉnh theo quy định nội bộ.', 101),
   ('2026-10-30', 'Họp tổng kết quý 3', 'Toàn bộ nhân viên tham dự buổi họp tổng kết quý 3 tại phòng họp tầng 2.', 101);
 
+INSERT INTO thong_bao_nguoi_dung (thong_bao_id, tai_khoan_id, da_xem, xem_luc)
+SELECT tb.id,
+       tk.id,
+       CASE WHEN tk.nhan_vien_id = tb.nguoi_tao_id THEN TRUE ELSE FALSE END,
+       CASE WHEN tk.nhan_vien_id = tb.nguoi_tao_id THEN NOW() ELSE NULL END
+FROM thong_bao tb
+CROSS JOIN tai_khoan tk
+WHERE tb.deleted_at IS NULL
+  AND tk.bi_khoa = FALSE;
+
 INSERT INTO bieu_mau (id, ma_bm, ten_bieu_mau, noi_dung, duong_dan_tep) VALUES
   (1, 'HS001', 'Hợp đồng đặt cọc', 'Mẫu hợp đồng đặt cọc mua bán bất động sản', '/files/bieu-mau/hop-dong-dat-coc.docx'),
   (2, 'HS002', 'Hợp đồng ủy quyền', 'Mẫu hợp đồng ủy quyền môi giới', '/files/bieu-mau/hop-dong-uy-quyen.docx'),
