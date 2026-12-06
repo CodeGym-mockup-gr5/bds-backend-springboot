@@ -181,6 +181,8 @@ class BatDongSanControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maBds", is("BDS301")))
                 .andExpect(jsonPath("$.data.tinhTrang", is("DA_BAN")))
+                .andExpect(jsonPath("$.data.viDo", is(21.02256)))
+                .andExpect(jsonPath("$.data.kinhDo", is(105.80964)))
                 .andExpect(jsonPath("$.data.hinhAnh", hasSize(2)))
                 .andExpect(jsonPath("$.data.hinhAnh[0].duongDan", is("/uploads/bds/301-1.jpg")))
                 .andExpect(jsonPath("$.data.hinhAnh[1].thuTu", is(1)))
@@ -193,8 +195,19 @@ class BatDongSanControllerIntegrationTest {
         mockMvc.perform(get(URL + "/303"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.maBds", is("BDS303")))
+                .andExpect(jsonPath("$.data.viDo", is(16.01285)))
+                .andExpect(jsonPath("$.data.kinhDo", is(108.22192)))
                 .andExpect(jsonPath("$.data.hinhAnh", hasSize(1)))
                 .andExpect(jsonPath("$.data.chuSoHuu", nullValue()));
+    }
+
+    @Test
+    void shouldReturnNullCoordinatesWhenPropertyHasNoCoordinates() throws Exception {
+        mockMvc.perform(get(URL + "/311"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maBds", is("BDS311")))
+                .andExpect(jsonPath("$.data.viDo", nullValue()))
+                .andExpect(jsonPath("$.data.kinhDo", nullValue()));
     }
 
     @Test

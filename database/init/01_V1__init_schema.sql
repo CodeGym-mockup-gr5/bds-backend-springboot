@@ -149,6 +149,8 @@ CREATE TABLE bat_dong_san (
     khach_hang_id   BIGINT        NOT NULL COMMENT 'Chu so huu',
     loai_bds        VARCHAR(10)   NOT NULL,
     dia_chi         VARCHAR(255)  NOT NULL,
+    vi_do           DECIMAL(10,7) NULL     COMMENT 'Vi do (Latitude, -90..90)',
+    kinh_do         DECIMAL(10,7) NULL     COMMENT 'Kinh do (Longitude, -180..180)',
     vi_tri          VARCHAR(10)   NOT NULL,
     huong           VARCHAR(10)   NOT NULL,
     dien_tich       DECIMAL(10,2) NOT NULL COMMENT 'm2',
@@ -168,7 +170,9 @@ CREATE TABLE bat_dong_san (
                                               'DONG_BAC', 'DONG_NAM', 'TAY_BAC', 'TAY_NAM')),
     CONSTRAINT ck_bds_dien_tich CHECK (dien_tich > 0),
     CONSTRAINT ck_bds_gia CHECK (gia >= 0),
-    CONSTRAINT ck_bds_tinh_trang CHECK (tinh_trang IN ('CO_SAN', 'DA_BAN'))
+    CONSTRAINT ck_bds_tinh_trang CHECK (tinh_trang IN ('CO_SAN', 'DA_BAN')),
+    CONSTRAINT ck_bds_vi_do CHECK (vi_do IS NULL OR (vi_do >= -90 AND vi_do <= 90)),
+    CONSTRAINT ck_bds_kinh_do CHECK (kinh_do IS NULL OR (kinh_do >= -180 AND kinh_do <= 180))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- Phuc vu tim kiem va quy tac "phu hop" (Q09)

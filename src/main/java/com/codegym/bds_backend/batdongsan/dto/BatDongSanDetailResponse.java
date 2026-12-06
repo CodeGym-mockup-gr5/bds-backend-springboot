@@ -23,5 +23,7 @@ public record BatDongSanDetailResponse(
         String ghiChu,
         LocalDate ngayDang,
         List<HinhAnhResponse> hinhAnh,
-        ChuSoHuuResponse chuSoHuu) {
+        ChuSoHuuResponse chuSoHuu,
+        BigDecimal viDo,
+        BigDecimal kinhDo) {
 }

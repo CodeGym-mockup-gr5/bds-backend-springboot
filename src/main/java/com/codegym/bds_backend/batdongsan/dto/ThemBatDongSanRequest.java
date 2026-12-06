@@ -4,6 +4,7 @@ import com.codegym.bds_backend.batdongsan.Huong;
 import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.ViTri;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -48,5 +49,15 @@ public record ThemBatDongSanRequest(
         @NotNull(message = "Danh sách hình ảnh không được để trống")
         @Size(min = 1, max = 10, message = "Số lượng hình ảnh phải từ 1 đến 10 ảnh")
         List<@NotNull(message = "Thông tin hình ảnh không được để trống")
-                @Valid HinhAnhBdsDto> danhSachHinhAnh
+                @Valid HinhAnhBdsDto> danhSachHinhAnh,
+
+        @DecimalMin(value = "-90.0", message = "Vĩ độ phải nằm trong khoảng -90 đến 90")
+        @DecimalMax(value = "90.0", message = "Vĩ độ phải nằm trong khoảng -90 đến 90")
+        @Digits(integer = 3, fraction = 7, message = "Vĩ độ không hợp lệ")
+        BigDecimal viDo,
+
+        @DecimalMin(value = "-180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
+        @DecimalMax(value = "180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
+        @Digits(integer = 3, fraction = 7, message = "Kinh độ không hợp lệ")
+        BigDecimal kinhDo
 ) {}
