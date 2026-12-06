@@ -2,6 +2,8 @@ package com.codegym.bds_backend.batdongsan;
 
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanSearchRequest;
+import com.codegym.bds_backend.common.enums.LoaiBds;
+import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.util.LikeEscaper;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
@@ -21,12 +23,10 @@ public final class BatDongSanSpecifications {
             BatDongSanSearchRequest request, TinhTrangBds tinhTrang, Long khachHangId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            addEqual(predicates, cb, root, "loaiBds", request.loaiBds());
-            addEqual(predicates, cb, root, "viTri", request.viTri());
-            addEqual(predicates, cb, root, "huong", request.huong());
+            addThuocTinhBdsFilters(predicates, cb, root, new ThuocTinhBdsFilter(
+                    request.loaiBds(), request.viTri(), request.huong(),
+                    request.dienTichTu(), request.dienTichDen(), request.giaTu(), request.giaDen()));
             addEqual(predicates, cb, root, "tinhTrang", tinhTrang);
-            addRange(predicates, cb, root, "dienTich", request.dienTichTu(), request.dienTichDen());
-            addRange(predicates, cb, root, "gia", request.giaTu(), request.giaDen());
             if (khachHangId != null) {
                 predicates.add(cb.equal(root.get("khachHang").get("id"), khachHangId));
             }
@@ -43,6 +43,9 @@ public final class BatDongSanSpecifications {
     public static Specification<BatDongSan> filterBatDongSanQuanLy(BatDongSanQuanLySearchRequest request) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            addThuocTinhBdsFilters(predicates, cb, root, new ThuocTinhBdsFilter(
+                    request.loaiBds(), request.viTri(), request.huong(),
+                    request.dienTichTu(), request.dienTichDen(), request.giaTu(), request.giaDen()));
             if (StringUtils.hasText(request.maBds())) {
                 String pattern = LikeEscaper.containsPattern(request.maBds());
                 predicates.add(cb.like(cb.lower(root.<String>get("maBds")), pattern, LikeEscaper.ESCAPE_CHAR));
@@ -57,6 +60,15 @@ public final class BatDongSanSpecifications {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    private static void addThuocTinhBdsFilters(List<Predicate> predicates, CriteriaBuilder cb,
+            Root<BatDongSan> root, ThuocTinhBdsFilter filter) {
+        addEqual(predicates, cb, root, "loaiBds", filter.loaiBds());
+        addEqual(predicates, cb, root, "viTri", filter.viTri());
+        addEqual(predicates, cb, root, "huong", filter.huong());
+        addRange(predicates, cb, root, "dienTich", filter.dienTichTu(), filter.dienTichDen());
+        addRange(predicates, cb, root, "gia", filter.giaTu(), filter.giaDen());
     }
 
     private static void addEqual(List<Predicate> predicates, CriteriaBuilder cb, Root<BatDongSan> root,
@@ -74,5 +86,15 @@ public final class BatDongSanSpecifications {
         if (to != null) {
             predicates.add(cb.lessThanOrEqualTo(root.<BigDecimal>get(attribute), to));
         }
+    }
+
+    private record ThuocTinhBdsFilter(
+            LoaiBds loaiBds,
+            ViTri viTri,
+            Huong huong,
+            BigDecimal dienTichTu,
+            BigDecimal dienTichDen,
+            BigDecimal giaTu,
+            BigDecimal giaDen) {
     }
 }

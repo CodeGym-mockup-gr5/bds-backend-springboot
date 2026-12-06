@@ -12,13 +12,16 @@ import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLyItemResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
+import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
+import com.codegym.bds_backend.common.response.FieldErrorItem;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -68,7 +71,8 @@ class BatDongSanQuanLyServiceTest {
                 .thenReturn(page);
 
         BatDongSanQuanLySearchRequest request = new BatDongSanQuanLySearchRequest(
-                "BDS", "KH", Set.of(TinhTrangBds.CO_SAN, TinhTrangBds.DA_BAN), null, null, null);
+                "BDS", "KH", Set.of(TinhTrangBds.CO_SAN, TinhTrangBds.DA_BAN),
+                null, null, null, null, null, null, null, null, null, null);
         PageResponse<BatDongSanQuanLyItemResponse> result =
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(10L, request);
 
@@ -94,7 +98,7 @@ class BatDongSanQuanLyServiceTest {
                 .thenReturn(Page.empty(PageRequest.of(1, 20)));
 
         BatDongSanQuanLySearchRequest request =
-                new BatDongSanQuanLySearchRequest(null, null, null, 1, 20, "maBds,asc");
+                quanLyRequest(1, 20, "maBds,asc");
         batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(1L, request);
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
@@ -111,19 +115,80 @@ class BatDongSanQuanLyServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
 
         assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
-                1L, new BatDongSanQuanLySearchRequest(null, null, null, -1, 10, null)))
+                1L, quanLyRequest(-1, 10, null)))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
-                1L, new BatDongSanQuanLySearchRequest(null, null, null, 0, 101, null)))
+                1L, quanLyRequest(0, 101, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Kích thước trang tối đa là 100");
         assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
-                1L, new BatDongSanQuanLySearchRequest(null, null, null, 0, 10, "gia,asc")))
+                1L, quanLyRequest(0, 10, "gia,asc")))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Tiêu chí sắp xếp không hợp lệ");
         assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
-                1L, new BatDongSanQuanLySearchRequest(null, null, null, 0, 10, "maBds,up")))
+                1L, quanLyRequest(0, 10, "maBds,up")))
                 .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void shouldRejectWhenDienTichTuGreaterThanDienTichDen() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
+
+        assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(1L,
+                quanLyRequestTheoKhoang(new BigDecimal("200"), new BigDecimal("100"), null, null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Khoảng diện tích không hợp lệ")
+                .extracting(e -> ((BadRequestException) e).getErrors())
+                .isEqualTo(List.of(new FieldErrorItem("dienTichDen", "Khoảng diện tích không hợp lệ")));
+        verify(batDongSanRepository, never())
+                .findAll(ArgumentMatchers.<Specification<BatDongSan>>any(), any(Pageable.class));
+    }
+
+    @Test
+    void shouldRejectWhenGiaTuGreaterThanGiaDen() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
+
+        assertThatThrownBy(() -> batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(1L,
+                quanLyRequestTheoKhoang(null, null, new BigDecimal("5000000000"), new BigDecimal("1000000000"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Khoảng giá không hợp lệ")
+                .extracting(e -> ((BadRequestException) e).getErrors())
+                .isEqualTo(List.of(new FieldErrorItem("giaDen", "Khoảng giá không hợp lệ")));
+        verify(batDongSanRepository, never())
+                .findAll(ArgumentMatchers.<Specification<BatDongSan>>any(), any(Pageable.class));
+    }
+
+    @Test
+    void shouldAcceptEqualFromAndToRange() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
+        when(batDongSanRepository.findAll(ArgumentMatchers.<Specification<BatDongSan>>any(), any(Pageable.class)))
+                .thenReturn(Page.empty(PageRequest.of(0, 10)));
+
+        PageResponse<BatDongSanQuanLyItemResponse> result = batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(
+                1L, quanLyRequestTheoKhoang(
+                        new BigDecimal("100"), new BigDecimal("100"),
+                        new BigDecimal("3000000000"), new BigDecimal("3000000000")));
+
+        assertThat(result.totalElements()).isZero();
+    }
+
+    @Test
+    void shouldMapLoaiBdsDienTichAndGiaInItemResponse() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoanNhanVien(1L, true)));
+        BatDongSan bds = batDongSan(301L, "BDS301", 201L, "KH201", "Nguyễn Văn An", TinhTrangBds.CO_SAN);
+        bds.setLoaiBds(LoaiBds.DAT);
+        bds.setDienTich(new BigDecimal("125.50"));
+        bds.setGia(new BigDecimal("4500000000"));
+        when(batDongSanRepository.findAll(ArgumentMatchers.<Specification<BatDongSan>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(bds), PageRequest.of(0, 10), 1));
+
+        BatDongSanQuanLyItemResponse item = batDongSanQuanLyService
+                .findDanhSachBatDongSanQuanLy(1L, quanLyRequest(0, 10, null))
+                .content().get(0);
+
+        assertThat(item.loaiBds()).isEqualTo(LoaiBds.DAT);
+        assertThat(item.dienTich()).isEqualByComparingTo("125.50");
+        assertThat(item.gia()).isEqualByComparingTo("4500000000");
     }
 
     @Test
@@ -236,6 +301,17 @@ class BatDongSanQuanLyServiceTest {
                 .hasMessage("Không thể xóa bất động sản đã có lịch sử giao dịch");
 
         verify(batDongSanRepository, never()).softDeleteById(any(), any());
+    }
+
+    private static BatDongSanQuanLySearchRequest quanLyRequest(Integer page, Integer size, String sort) {
+        return new BatDongSanQuanLySearchRequest(
+                null, null, null, null, null, null, null, null, null, null, page, size, sort);
+    }
+
+    private static BatDongSanQuanLySearchRequest quanLyRequestTheoKhoang(
+            BigDecimal dienTichTu, BigDecimal dienTichDen, BigDecimal giaTu, BigDecimal giaDen) {
+        return new BatDongSanQuanLySearchRequest(
+                null, null, null, null, null, null, dienTichTu, dienTichDen, giaTu, giaDen, 0, 10, null);
     }
 
     private static TaiKhoan taiKhoanNhanVien(Long id, boolean laAdmin) {
