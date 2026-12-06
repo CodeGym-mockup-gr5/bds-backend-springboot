@@ -1,10 +1,14 @@
 package com.codegym.bds_backend.thongbao;
 
-import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,16 +17,23 @@ import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.DanhDauTatCaDaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,6 +49,9 @@ class ThongBaoServiceTest {
 
     @Mock
     private TaiKhoanRepository taiKhoanRepository;
+
+    @Mock
+    private ThongBaoNguoiDungRepository thongBaoNguoiDungRepository;
 
     @InjectMocks
     private ThongBaoService thongBaoService;
@@ -105,15 +119,22 @@ class ThongBaoServiceTest {
     }
 
     @Test
-    void createThongBao_hopLe_taoThanhCong() {
-        TaiKhoan taiKhoan = new TaiKhoan();
-        taiKhoan.setId(10L);
-        taiKhoan.setNhanVien(nhanVien);
+    void createThongBao_hopLe_taoThanhCongVaTaoDongChuaXemChoTaiKhoanHoatDong() {
+        TaiKhoan taiKhoanAdmin = new TaiKhoan();
+        taiKhoanAdmin.setId(10L);
+        taiKhoanAdmin.setNhanVien(nhanVien);
+
+        KhachHang kh = new KhachHang();
+        kh.setId(201L);
+        TaiKhoan taiKhoanKhach = new TaiKhoan();
+        taiKhoanKhach.setId(20L);
+        taiKhoanKhach.setKhachHang(kh);
 
         CreateThongBaoRequest request = new CreateThongBaoRequest(
                 LocalDate.of(2026, 9, 2), "Thông báo mới", "Nội dung chi tiết");
 
-        when(taiKhoanRepository.findWithChuSoHuuById(10L)).thenReturn(Optional.of(taiKhoan));
+        when(taiKhoanRepository.findWithChuSoHuuById(10L)).thenReturn(Optional.of(taiKhoanAdmin));
+        when(taiKhoanRepository.findAllDangHoatDong()).thenReturn(List.of(taiKhoanAdmin, taiKhoanKhach));
         when(thongBaoRepository.save(any(ThongBao.class))).thenAnswer(invocation -> {
             ThongBao tb = invocation.getArgument(0);
             tb.setId(2L);
@@ -127,6 +148,16 @@ class ThongBaoServiceTest {
         assertEquals("Thông báo mới", response.tenThongBao());
         assertEquals(101L, response.nguoiTaoId());
         verify(thongBaoRepository).save(any(ThongBao.class));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<ThongBaoNguoiDung>> captor = ArgumentCaptor.forClass(List.class);
+        verify(thongBaoNguoiDungRepository).saveAll(captor.capture());
+        List<ThongBaoNguoiDung> savedStatuses = captor.getValue();
+        assertEquals(2, savedStatuses.size());
+        assertTrue(savedStatuses.get(0).isDaXem());
+        assertNotNull(savedStatuses.get(0).getXemLuc());
+        assertFalse(savedStatuses.get(1).isDaXem());
+        assertNull(savedStatuses.get(1).getXemLuc());
     }
 
     @Test
@@ -175,5 +206,84 @@ class ThongBaoServiceTest {
                 NotFoundException.class, () -> thongBaoService.deleteThongBao(999L));
 
         assertEquals("Không tồn tại dữ liệu để xóa", exception.getMessage());
+    }
+
+    @Test
+    void findThongBaoCuaToi_traVePageThongBaoCuaToi() {
+        ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
+        tbnd.setId(100L);
+        tbnd.setThongBao(thongBao);
+        tbnd.setDaXem(false);
+        Pageable pageable = PageRequest.of(0, 10);
+        when(thongBaoNguoiDungRepository.findByTaiKhoanId(20L, true, pageable))
+                .thenReturn(new PageImpl<>(List.of(tbnd), pageable, 1));
+
+        PageResponse<ThongBaoCuaToiResponse> result = thongBaoService.findThongBaoCuaToi(20L, true, pageable);
+
+        assertEquals(1, result.content().size());
+        assertEquals(1L, result.content().get(0).thongBaoId());
+        assertFalse(result.content().get(0).daXem());
+        assertEquals("Nguyễn Thành Long", result.content().get(0).tenNguoiTao());
+    }
+
+    @Test
+    void countChuaDoc_traVeSoChuaDoc() {
+        when(thongBaoNguoiDungRepository.countChuaDocByTaiKhoanId(20L)).thenReturn(3L);
+
+        SoChuaDocResponse result = thongBaoService.countChuaDoc(20L);
+
+        assertEquals(3L, result.soChuaDoc());
+    }
+
+    @Test
+    void markDaDoc_chuaXem_capNhatDaXem() {
+        ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
+        tbnd.setId(100L);
+        tbnd.setThongBao(thongBao);
+        tbnd.setDaXem(false);
+
+        when(thongBaoNguoiDungRepository.findByThongBaoIdAndTaiKhoanId(1L, 20L)).thenReturn(Optional.of(tbnd));
+        when(thongBaoNguoiDungRepository.save(any(ThongBaoNguoiDung.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ThongBaoCuaToiResponse result = thongBaoService.markDaDoc(1L, 20L);
+
+        assertTrue(result.daXem());
+        assertNotNull(result.xemLuc());
+        verify(thongBaoNguoiDungRepository).save(tbnd);
+    }
+
+    @Test
+    void markDaDoc_daXemRoi_idempotentKhongGhiDeXemLuc() {
+        LocalDateTime cu = LocalDateTime.of(2026, 10, 1, 8, 0);
+        ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
+        tbnd.setId(100L);
+        tbnd.setThongBao(thongBao);
+        tbnd.setDaXem(true);
+        tbnd.setXemLuc(cu);
+
+        when(thongBaoNguoiDungRepository.findByThongBaoIdAndTaiKhoanId(1L, 20L)).thenReturn(Optional.of(tbnd));
+
+        ThongBaoCuaToiResponse result = thongBaoService.markDaDoc(1L, 20L);
+
+        assertTrue(result.daXem());
+        assertEquals(cu, result.xemLuc());
+        verify(thongBaoNguoiDungRepository, never()).save(any());
+    }
+
+    @Test
+    void markDaDoc_khongTonTai_nemNotFoundException() {
+        when(thongBaoNguoiDungRepository.findByThongBaoIdAndTaiKhoanId(999L, 20L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> thongBaoService.markDaDoc(999L, 20L));
+    }
+
+    @Test
+    void markAllDaDoc_traVeSoDaCapNhat() {
+        when(thongBaoNguoiDungRepository.markAllDaDocByTaiKhoanId(eq(20L), any(LocalDateTime.class))).thenReturn(4);
+
+        DanhDauTatCaDaDocResponse result = thongBaoService.markAllDaDoc(20L);
+
+        assertEquals(4, result.soDaCapNhat());
     }
 }

@@ -7,9 +7,14 @@ import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.DanhDauTatCaDaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,8 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ThongBaoService {
+    private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private final ThongBaoRepository thongBaoRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+    private final ThongBaoNguoiDungRepository thongBaoNguoiDungRepository;
 
     public PageResponse<ThongBaoResponse> findThongBao(Pageable pageable) {
         Page<ThongBao> page = thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable);
@@ -64,8 +72,60 @@ public class ThongBaoService {
         thongBao.setNguoiTao(nhanVien);
 
         ThongBao saved = thongBaoRepository.save(thongBao);
+        taoTrangThaiChoTaiKhoanHoatDong(saved, userId);
         log.info("Tạo mới thông báo id={} bởi nhân viên id={}", saved.getId(), nhanVien.getId());
         return ThongBaoResponse.fromEntity(saved);
+    }
+
+    public PageResponse<ThongBaoCuaToiResponse> findThongBaoCuaToi(
+            Long taiKhoanId, boolean chiChuaDoc, Pageable pageable) {
+        Page<ThongBaoNguoiDung> page =
+                thongBaoNguoiDungRepository.findByTaiKhoanId(taiKhoanId, chiChuaDoc, pageable);
+        return PageResponse.of(page.map(ThongBaoCuaToiResponse::fromEntity));
+    }
+
+    public SoChuaDocResponse countChuaDoc(Long taiKhoanId) {
+        return new SoChuaDocResponse(thongBaoNguoiDungRepository.countChuaDocByTaiKhoanId(taiKhoanId));
+    }
+
+    @Transactional
+    public ThongBaoCuaToiResponse markDaDoc(Long thongBaoId, Long taiKhoanId) {
+        ThongBaoNguoiDung tbnd = thongBaoNguoiDungRepository
+                .findByThongBaoIdAndTaiKhoanId(thongBaoId, taiKhoanId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo"));
+        if (!tbnd.isDaXem()) {
+            tbnd.setDaXem(true);
+            tbnd.setXemLuc(LocalDateTime.now(MUI_GIO_VN));
+            tbnd = thongBaoNguoiDungRepository.save(tbnd);
+        }
+        return ThongBaoCuaToiResponse.fromEntity(tbnd);
+    }
+
+    @Transactional
+    public DanhDauTatCaDaDocResponse markAllDaDoc(Long taiKhoanId) {
+        int soDaCapNhat = thongBaoNguoiDungRepository
+                .markAllDaDocByTaiKhoanId(taiKhoanId, LocalDateTime.now(MUI_GIO_VN));
+        return new DanhDauTatCaDaDocResponse(soDaCapNhat);
+    }
+
+    private void taoTrangThaiChoTaiKhoanHoatDong(ThongBao thongBao, Long nguoiTaoTaiKhoanId) {
+        List<TaiKhoan> danhSachTaiKhoan = taiKhoanRepository.findAllDangHoatDong();
+        if (danhSachTaiKhoan == null || danhSachTaiKhoan.isEmpty()) {
+            return;
+        }
+        LocalDateTime thoiDiemTao = LocalDateTime.now(MUI_GIO_VN);
+        List<ThongBaoNguoiDung> danhSachTrangThai = danhSachTaiKhoan.stream()
+                .map(tk -> {
+                    ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
+                    tbnd.setThongBao(thongBao);
+                    tbnd.setTaiKhoan(tk);
+                    boolean laNguoiTao = tk.getId() != null && tk.getId().equals(nguoiTaoTaiKhoanId);
+                    tbnd.setDaXem(laNguoiTao);
+                    tbnd.setXemLuc(laNguoiTao ? thoiDiemTao : null);
+                    return tbnd;
+                })
+                .toList();
+        thongBaoNguoiDungRepository.saveAll(danhSachTrangThai);
     }
 
     @Transactional

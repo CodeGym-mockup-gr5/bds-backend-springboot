@@ -5,6 +5,9 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.DanhDauTatCaDaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
@@ -20,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -50,6 +54,47 @@ public class ThongBaoController {
     public ApiResponse<List<ThongBaoPublicResponse>> findTopThongBaoMoiNhat(
             @RequestParam(defaultValue = "5") int limit) {
         return ApiResponse.ok(thongBaoService.findTopThongBaoMoiNhat(limit));
+    }
+
+    @GetMapping("/cua-toi")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Lấy danh sách thông báo của tài khoản đang đăng nhập")
+    public ApiResponse<PageResponse<ThongBaoCuaToiResponse>> findThongBaoCuaToi(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "false") boolean chiChuaDoc,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        validatePagination(page, size);
+        return ApiResponse.ok(
+                thongBaoService.findThongBaoCuaToi(principal.userId(), chiChuaDoc, PageRequest.of(page, size)));
+    }
+
+    @GetMapping("/chua-doc")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đếm số thông báo chưa đọc của tài khoản đang đăng nhập")
+    public ApiResponse<SoChuaDocResponse> countChuaDoc(@AuthenticationPrincipal JwtPrincipal principal) {
+        return ApiResponse.ok(thongBaoService.countChuaDoc(principal.userId()));
+    }
+
+    @PatchMapping("/{id}/da-doc")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đánh dấu một thông báo là đã đọc")
+    public ApiResponse<ThongBaoCuaToiResponse> markDaDoc(
+            @PathVariable Long id,
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return ApiResponse.ok(
+                thongBaoService.markDaDoc(id, principal.userId()),
+                "Đã đánh dấu thông báo là đã đọc");
+    }
+
+    @PatchMapping("/da-doc-tat-ca")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đánh dấu tất cả thông báo là đã đọc")
+    public ApiResponse<DanhDauTatCaDaDocResponse> markAllDaDoc(
+            @AuthenticationPrincipal JwtPrincipal principal) {
+        return ApiResponse.ok(
+                thongBaoService.markAllDaDoc(principal.userId()),
+                "Đã đánh dấu tất cả thông báo là đã đọc");
     }
 
     @GetMapping("/{id}")
