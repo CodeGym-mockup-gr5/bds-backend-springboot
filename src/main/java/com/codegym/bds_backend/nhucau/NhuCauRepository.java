@@ -32,6 +32,8 @@ public interface NhuCauRepository extends JpaRepository<NhuCau, Long>, JpaSpecif
             + "from NhuCau n group by n.trangThai")
     List<SoLuongTheoTrangThai> countNhuCauGroupByTrangThai();
 
+    long countByKhachHangId(Long khachHangId);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE NhuCau n SET n.deletedAt = :deletedAt "
             + "WHERE n.khachHang.id = :khachHangId AND n.deletedAt IS NULL")
