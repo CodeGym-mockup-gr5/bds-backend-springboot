@@ -14,7 +14,7 @@ public record CreateThongBaoRequest(
         String tenThongBao,
 
         @NotBlank(message = "Xin mời nhập đầy đủ thông tin")
-        @Size(max = 5000, message = "Nội dung thông báo tối đa 5000 ký tự")
+        @Size(max = 50000, message = "Nội dung thông báo tối đa 50000 ký tự")
         String noiDung
 ) {
 }

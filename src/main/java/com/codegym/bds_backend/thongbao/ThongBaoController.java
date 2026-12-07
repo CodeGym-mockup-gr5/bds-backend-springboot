@@ -11,6 +11,7 @@ import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.UploadAnhThongBaoResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/thong-bao")
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Thông báo", description = "Hiển thị thông báo trên trang chủ và quản lý thông báo")
 public class ThongBaoController {
     private final ThongBaoService thongBaoService;
+    private final ThongBaoUploadService thongBaoUploadService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
@@ -102,6 +106,14 @@ public class ThongBaoController {
     @Operation(summary = "Xem chi tiết một thông báo theo mã ID")
     public ApiResponse<ThongBaoResponse> findThongBaoById(@PathVariable Long id) {
         return ApiResponse.ok(thongBaoService.findThongBaoById(id));
+    }
+
+    @PostMapping(value = "/hinh-anh", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tải ảnh chèn vào nội dung thông báo qua Cloudinary (Dành cho Admin)")
+    public ApiResponse<UploadAnhThongBaoResponse> uploadAnhThongBao(
+            @RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(thongBaoUploadService.uploadAnh(file), "Tải ảnh lên thành công");
     }
 
     @PostMapping

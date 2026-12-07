@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.thongbao.dto;
 
 import com.codegym.bds_backend.thongbao.ThongBao;
+import com.codegym.bds_backend.thongbao.ThongBaoHtmlSanitizer;
 import java.time.LocalDate;
 
 public record ThongBaoPublicResponse(
@@ -14,7 +15,8 @@ public record ThongBaoPublicResponse(
                 thongBao.getId(),
                 thongBao.getNgay(),
                 thongBao.getTenThongBao(),
-                thongBao.getNoiDung()
+                ThongBaoHtmlSanitizer.toPlainTextExcerpt(
+                        thongBao.getNoiDung(), ThongBaoHtmlSanitizer.WIDGET_EXCERPT_MAX_LENGTH)
         );
     }
 }

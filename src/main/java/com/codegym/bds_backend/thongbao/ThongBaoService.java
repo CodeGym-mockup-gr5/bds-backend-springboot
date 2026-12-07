@@ -2,6 +2,7 @@ package com.codegym.bds_backend.thongbao;
 
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
@@ -67,7 +68,7 @@ public class ThongBaoService {
 
         ThongBao thongBao = new ThongBao();
         thongBao.setTenThongBao(request.tenThongBao().trim());
-        thongBao.setNoiDung(request.noiDung().trim());
+        thongBao.setNoiDung(sanitizeVaKiemTraNoiDung(request.noiDung(), "Xin mời nhập đầy đủ thông tin"));
         thongBao.setNgay(request.ngay());
         thongBao.setNguoiTao(nhanVien);
 
@@ -134,12 +135,20 @@ public class ThongBaoService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo với mã " + id));
 
         thongBao.setTenThongBao(request.tenThongBao().trim());
-        thongBao.setNoiDung(request.noiDung().trim());
+        thongBao.setNoiDung(sanitizeVaKiemTraNoiDung(request.noiDung(), "Chưa nhập đủ thông tin cần thiết"));
         thongBao.setNgay(request.ngay());
 
         ThongBao updated = thongBaoRepository.save(thongBao);
         log.info("Cập nhật thông báo id={}", updated.getId());
         return ThongBaoResponse.fromEntity(updated);
+    }
+
+    private String sanitizeVaKiemTraNoiDung(String rawNoiDung, String emptyMessage) {
+        String sanitized = ThongBaoHtmlSanitizer.sanitize(rawNoiDung);
+        if (ThongBaoHtmlSanitizer.isEmptyContent(sanitized)) {
+            throw BadRequestException.fieldError("noiDung", emptyMessage);
+        }
+        return sanitized;
     }
 
     @Transactional

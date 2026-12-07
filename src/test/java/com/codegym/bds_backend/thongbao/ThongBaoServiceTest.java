@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
@@ -285,5 +286,69 @@ class ThongBaoServiceTest {
         DanhDauTatCaDaDocResponse result = thongBaoService.markAllDaDoc(20L);
 
         assertEquals(4, result.soDaCapNhat());
+    }
+
+    @Test
+    void createThongBao_htmlDocHai_locAnToanTruocKhiLuu() {
+        TaiKhoan taiKhoan = new TaiKhoan();
+        taiKhoan.setId(10L);
+        taiKhoan.setNhanVien(nhanVien);
+
+        CreateThongBaoRequest request = new CreateThongBaoRequest(
+                LocalDate.of(2026, 9, 2),
+                "Thông báo HTML",
+                "<p><strong>Chào bạn</strong></p><script>alert(1)</script>");
+
+        when(taiKhoanRepository.findWithChuSoHuuById(10L)).thenReturn(Optional.of(taiKhoan));
+        when(taiKhoanRepository.findAllDangHoatDong()).thenReturn(List.of(taiKhoan));
+        when(thongBaoRepository.save(any(ThongBao.class))).thenAnswer(invocation -> {
+            ThongBao tb = invocation.getArgument(0);
+            tb.setId(20L);
+            return tb;
+        });
+
+        ThongBaoResponse response = thongBaoService.createThongBao(request, 10L);
+
+        assertEquals("<p><strong>Chào bạn</strong></p>", response.noiDung());
+    }
+
+    @Test
+    void createThongBao_rongSauKhiLocHtml_nemBadRequest() {
+        TaiKhoan taiKhoan = new TaiKhoan();
+        taiKhoan.setId(10L);
+        taiKhoan.setNhanVien(nhanVien);
+
+        CreateThongBaoRequest request = new CreateThongBaoRequest(
+                LocalDate.of(2026, 9, 2),
+                "Thông báo rỗng",
+                "<p><br></p><script>alert(1)</script>");
+
+        when(taiKhoanRepository.findWithChuSoHuuById(10L)).thenReturn(Optional.of(taiKhoan));
+
+        assertThrows(BadRequestException.class, () -> thongBaoService.createThongBao(request, 10L));
+        verify(thongBaoRepository, never()).save(any());
+    }
+
+    @Test
+    void updateThongBao_rongSauKhiLocHtml_nemBadRequest() {
+        UpdateThongBaoRequest request = new UpdateThongBaoRequest(
+                LocalDate.of(2026, 9, 3), "Tiêu đề", "<p>&nbsp;</p>");
+
+        when(thongBaoRepository.findWithNguoiTaoById(1L)).thenReturn(Optional.of(thongBao));
+
+        assertThrows(BadRequestException.class, () -> thongBaoService.updateThongBao(1L, request));
+        verify(thongBaoRepository, never()).save(any());
+    }
+
+    @Test
+    void findTopThongBaoMoiNhat_noiDungHtml_traVeChuThuan() {
+        thongBao.setNoiDung("<p><strong>Lịch</strong> nghỉ lễ <em>toàn công ty</em></p>");
+        Pageable pageable = PageRequest.of(0, 5);
+        when(thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable))
+                .thenReturn(new PageImpl<>(List.of(thongBao), pageable, 1));
+
+        List<ThongBaoPublicResponse> result = thongBaoService.findTopThongBaoMoiNhat(5);
+
+        assertEquals("Lịch nghỉ lễ toàn công ty", result.get(0).noiDung());
     }
 }

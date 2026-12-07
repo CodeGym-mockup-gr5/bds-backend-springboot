@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -24,6 +25,7 @@ import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
+import com.codegym.bds_backend.thongbao.dto.UploadAnhThongBaoResponse;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +38,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -51,6 +54,9 @@ class ThongBaoControllerTest {
 
     @Mock
     private ThongBaoService thongBaoService;
+
+    @Mock
+    private ThongBaoUploadService thongBaoUploadService;
 
     @InjectMocks
     private ThongBaoController thongBaoController;
@@ -241,14 +247,14 @@ class ThongBaoControllerTest {
     }
 
     @Test
-    void createThongBao_noiDungQua5000KyTu_traVe400() throws Exception {
-        String longContent = "x".repeat(5001);
+    void createThongBao_noiDungQua50000KyTu_traVe400() throws Exception {
+        String longContent = "x".repeat(50001);
         String json = "{\"ngay\":\"2026-11-11\",\"tenThongBao\":\"Tiêu đề\",\"noiDung\":\"" + longContent + "\"}";
         mockMvc.perform(post("/api/v1/thong-bao")
                         .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("Nội dung thông báo tối đa 5000 ký tự"));
+                .andExpect(jsonPath("$.message").value("Nội dung thông báo tối đa 50000 ký tự"));
     }
 
     @Test
@@ -349,5 +355,19 @@ class ThongBaoControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.soDaCapNhat").value(3))
                 .andExpect(jsonPath("$.message").value("Đã đánh dấu tất cả thông báo là đã đọc"));
+    }
+
+    @Test
+    void uploadAnhThongBao_hopLe_traVe200VaUrl() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "anh.png", "image/png", new byte[] {1, 2, 3});
+        when(thongBaoUploadService.uploadAnh(any()))
+                .thenReturn(new UploadAnhThongBaoResponse("https://res.cloudinary.com/demo/thong-bao/anh.png"));
+
+        mockMvc.perform(multipart("/api/v1/thong-bao/hinh-anh").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.url").value("https://res.cloudinary.com/demo/thong-bao/anh.png"))
+                .andExpect(jsonPath("$.message").value("Tải ảnh lên thành công"));
     }
 }
