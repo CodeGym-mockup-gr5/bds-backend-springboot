@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.khachhang;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -443,6 +444,150 @@ class KhachHangServiceTest {
                 () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
 
         assertEquals("email", ex.getErrors().get(0).field());
+    }
+
+    @Test
+    void shouldThrowConflictWhenRemovingKhachMuaWithRemainingNhuCau() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(nhuCauRepository.countByKhachHangId(12L)).thenReturn(2L);
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Tên Khác", false, true, null, null, null, "0999888777", "an@example.com", "001234567890");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("laKhMua", ex.getErrors().get(0).field());
+        assertEquals("Khách còn 2 nhu cầu, không thể bỏ loại Khách mua", ex.getErrors().get(0).message());
+        assertTrue(kh.isLaKhMua());
+        assertEquals("Nguyễn Văn An", kh.getHoTen());
+        assertEquals("0912345678", kh.getSoDienThoai());
+        verify(khachHangRepository, never()).save(any(KhachHang.class));
+    }
+
+    @Test
+    void shouldAllowRemovingKhachMuaWhenNoNhuCauRemains() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(nhuCauRepository.countByKhachHangId(12L)).thenReturn(0L);
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", false, true, null, null, null, "0912345678", "an@example.com", "001234567890");
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertFalse(res.laKhMua());
+        assertTrue(res.laKhBan());
+        verify(batDongSanRepository, never()).countByKhachHangIdAndTinhTrang(any(), any());
+    }
+
+    @Test
+    void shouldThrowConflictWhenRemovingKhachBanWithCoSanBatDongSan() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(batDongSanRepository.countByKhachHangIdAndTinhTrang(12L, TinhTrangBds.CO_SAN)).thenReturn(3L);
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", "an@example.com", null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("laKhBan", ex.getErrors().get(0).field());
+        assertEquals("Khách còn 3 BĐS đang bán, không thể bỏ loại Khách bán", ex.getErrors().get(0).message());
+        assertTrue(kh.isLaKhBan());
+        assertEquals("001234567890", kh.getSoCccd());
+        verify(nhuCauRepository, never()).countByKhachHangId(any());
+        verify(khachHangRepository, never()).save(any(KhachHang.class));
+    }
+
+    @Test
+    void shouldAllowRemovingKhachBanWhenOnlyDaBanBatDongSanRemains() {
+        KhachHang kh = sampleKhachHang(12L);
+        kh.setTrangThaiDuyet(TrangThaiDuyet.CHO_DUYET);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(batDongSanRepository.countByKhachHangIdAndTinhTrang(12L, TinhTrangBds.CO_SAN)).thenReturn(0L);
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", "an@example.com", null);
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertFalse(res.laKhBan());
+        assertTrue(res.laKhMua());
+        assertEquals(TrangThaiDuyet.DA_DUYET, res.trangThaiDuyet());
+        assertNull(res.lyDoTuChoi());
+        verify(batDongSanRepository, never()).countByKhachHangIdAndTinhTrang(12L, TinhTrangBds.DA_BAN);
+    }
+
+    @Test
+    void shouldResetTuChoiToDaDuyetWhenRemovingKhachBan() {
+        KhachHang kh = sampleKhachHang(12L);
+        kh.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
+        kh.setLyDoTuChoi("Giấy tờ không hợp lệ");
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(batDongSanRepository.countByKhachHangIdAndTinhTrang(12L, TinhTrangBds.CO_SAN)).thenReturn(0L);
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", true, false, null, null, null, "0912345678", "an@example.com", null);
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertFalse(res.laKhBan());
+        assertEquals(TrangThaiDuyet.DA_DUYET, res.trangThaiDuyet());
+        assertNull(res.lyDoTuChoi());
+        assertNull(kh.getLyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowBadRequestWhenRemovingBothLoaiKhachHangOnUpdate() {
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Nguyễn Văn An", false, false, null, null, null, "0912345678", "an@example.com", null);
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> khachHangService.updateKhachHang(12L, req, adminPrincipal()));
+
+        assertEquals("laKhMua", ex.getErrors().get(0).field());
+        assertEquals("Vui lòng chọn ít nhất một loại khách hàng", ex.getErrors().get(0).message());
+        verify(khachHangRepository, never()).findById(any());
+        verify(nhuCauRepository, never()).countByKhachHangId(any());
+        verify(batDongSanRepository, never()).countByKhachHangIdAndTinhTrang(any(), any());
+    }
+
+    @Test
+    void shouldNotCountDuLieuWhenKeepingBothLoaiKhachHang() {
+        KhachHang kh = sampleKhachHang(12L);
+        when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(nhanVienTaiKhoan(1L, true)));
+        when(khachHangRepository.findById(12L)).thenReturn(Optional.of(kh));
+        when(taiKhoanRepository.findByKhachHangId(12L)).thenReturn(Optional.empty());
+        when(khachHangRepository.save(any(KhachHang.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateKhachHangRequest req = new UpdateKhachHangRequest(
+                "Trần Thị Bình", true, true, null, null, "Huế", "0977111222", "an@example.com", "001234567890");
+
+        KhachHangResponse res = khachHangService.updateKhachHang(12L, req, adminPrincipal());
+
+        assertEquals("Trần Thị Bình", res.hoTen());
+        assertEquals("0977111222", res.soDienThoai());
+        assertEquals("Huế", res.diaChi());
+        verify(nhuCauRepository, never()).countByKhachHangId(any());
+        verify(batDongSanRepository, never()).countByKhachHangIdAndTinhTrang(any(), any());
     }
 
     @Test

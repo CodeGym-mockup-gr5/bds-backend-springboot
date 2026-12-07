@@ -34,6 +34,8 @@ public interface BatDongSanRepository
 
     boolean existsByKhachHangIdAndTinhTrang(Long khachHangId, TinhTrangBds tinhTrang);
 
+    long countByKhachHangIdAndTinhTrang(Long khachHangId, TinhTrangBds tinhTrang);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE BatDongSan b SET b.deletedAt = :deletedAt "
             + "WHERE b.khachHang.id = :khachHangId "

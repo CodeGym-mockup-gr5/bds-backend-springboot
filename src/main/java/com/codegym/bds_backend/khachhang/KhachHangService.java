@@ -135,6 +135,7 @@ public class KhachHangService {
 
         KhachHang kh = khachHangRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException(MSG_NOT_FOUND));
+        validateBoLoaiKhachHang(kh, request.laKhMua(), request.laKhBan());
         TaiKhoan taiKhoan = taiKhoanRepository.findByKhachHangId(id).orElse(null);
 
         String newEmail = request.email();
@@ -157,11 +158,11 @@ public class KhachHangService {
             throw BusinessException.fieldConflict("soCccd", "Số CCCD đã tồn tại");
         }
 
-        boolean vuaBatKhachBan = !kh.isLaKhBan() && request.laKhBan();
+        boolean doiLoaiKhachBan = kh.isLaKhBan() != request.laKhBan();
         kh.setHoTen(request.hoTen().trim());
         kh.setLaKhMua(request.laKhMua());
         kh.setLaKhBan(request.laKhBan());
-        if (vuaBatKhachBan) {
+        if (doiLoaiKhachBan) {
             kh.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
             kh.setLyDoTuChoi(null);
         }
@@ -203,6 +204,23 @@ public class KhachHangService {
     private static void validateLoaiKhachHang(boolean laKhMua, boolean laKhBan) {
         if (!laKhMua && !laKhBan) {
             throw BadRequestException.fieldError("laKhMua", MSG_CHON_LOAI_KH);
+        }
+    }
+
+    private void validateBoLoaiKhachHang(KhachHang kh, boolean laKhMuaMoi, boolean laKhBanMoi) {
+        if (kh.isLaKhMua() && !laKhMuaMoi) {
+            long soNhuCau = nhuCauRepository.countByKhachHangId(kh.getId());
+            if (soNhuCau > 0) {
+                throw BusinessException.fieldConflict("laKhMua",
+                        "Khách còn " + soNhuCau + " nhu cầu, không thể bỏ loại Khách mua");
+            }
+        }
+        if (kh.isLaKhBan() && !laKhBanMoi) {
+            long soBdsDangBan = batDongSanRepository.countByKhachHangIdAndTinhTrang(kh.getId(), TinhTrangBds.CO_SAN);
+            if (soBdsDangBan > 0) {
+                throw BusinessException.fieldConflict("laKhBan",
+                        "Khách còn " + soBdsDangBan + " BĐS đang bán, không thể bỏ loại Khách bán");
+            }
         }
     }
 
