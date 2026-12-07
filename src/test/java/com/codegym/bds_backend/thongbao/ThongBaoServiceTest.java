@@ -14,9 +14,11 @@ import static org.mockito.Mockito.when;
 
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.config.AppProperties;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -56,6 +59,10 @@ class ThongBaoServiceTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Spy
+    private ThongBaoHtmlSanitizer thongBaoHtmlSanitizer = new ThongBaoHtmlSanitizer(new AppProperties(
+            null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null));
 
     @InjectMocks
     private ThongBaoService thongBaoService;
@@ -201,6 +208,32 @@ class ThongBaoServiceTest {
         assertEquals("Tiêu đề cập nhật", response.tenThongBao());
         assertEquals("Nội dung mới", response.noiDung());
         verify(thongBaoRepository).save(thongBao);
+    }
+
+    @Test
+    void updateThongBao_noiDungHtml_luuBanDaLocVaTraTomTat() {
+        UpdateThongBaoRequest request = new UpdateThongBaoRequest(
+                LocalDate.of(2026, 9, 3), "Tiêu đề",
+                "<p style=\"color:red\" onclick=\"x()\">Xin <strong>chào</strong></p><script>alert(1)</script>");
+
+        when(thongBaoRepository.findWithNguoiTaoById(1L)).thenReturn(Optional.of(thongBao));
+        when(thongBaoRepository.save(any(ThongBao.class))).thenReturn(thongBao);
+
+        ThongBaoResponse response = thongBaoService.updateThongBao(1L, request);
+
+        assertEquals("<p>Xin <strong>chào</strong></p>", thongBao.getNoiDung());
+        assertEquals("<p>Xin <strong>chào</strong></p>", response.noiDung());
+        assertEquals("Xin chào", response.tomTat());
+    }
+
+    @Test
+    void createThongBao_rongSauKhiLoc_nemBadRequestVaKhongLuu() {
+        CreateThongBaoRequest request = new CreateThongBaoRequest(
+                LocalDate.now(), "Tiêu đề", "<script>alert(1)</script>");
+
+        assertThrows(BadRequestException.class, () -> thongBaoService.createThongBao(request, 10L));
+        verify(thongBaoRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

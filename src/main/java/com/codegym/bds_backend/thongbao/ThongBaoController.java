@@ -6,6 +6,7 @@ import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.thongbao.dto.CreateThongBaoRequest;
 import com.codegym.bds_backend.thongbao.dto.DanhDauTatCaDaDocResponse;
+import com.codegym.bds_backend.thongbao.dto.HinhAnhThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
@@ -18,6 +19,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/thong-bao")
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Thông báo", description = "Hiển thị thông báo trên trang chủ và quản lý thông báo")
 public class ThongBaoController {
     private final ThongBaoService thongBaoService;
+    private final ThongBaoUploadService thongBaoUploadService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
@@ -113,6 +117,14 @@ public class ThongBaoController {
         ThongBaoResponse response = thongBaoService.createThongBao(request, principal.userId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok(response, "Thêm thông báo thành công"));
+    }
+
+    @PostMapping(value = "/hinh-anh", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tải một ảnh JPG/PNG tối đa 5MB để chèn vào nội dung thông báo (Dành cho Admin)")
+    public ApiResponse<HinhAnhThongBaoResponse> uploadHinhAnh(
+            @RequestParam(value = "file", required = false) MultipartFile file) {
+        return ApiResponse.ok(thongBaoUploadService.uploadHinhAnh(file), "Tải ảnh lên thành công");
     }
 
     @PutMapping("/{id}")

@@ -2,6 +2,7 @@ package com.codegym.bds_backend.thongbao.dto;
 
 import com.codegym.bds_backend.thongbao.ThongBao;
 import com.codegym.bds_backend.thongbao.ThongBaoNguoiDung;
+import com.codegym.bds_backend.thongbao.ThongBaoTomTat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -11,6 +12,7 @@ public record ThongBaoCuaToiResponse(
         LocalDate ngay,
         String tenThongBao,
         String noiDung,
+        String tomTat,
         String tenNguoiTao,
         boolean daXem,
         LocalDateTime xemLuc,
@@ -25,6 +27,7 @@ public record ThongBaoCuaToiResponse(
                 tb.getNgay(),
                 tb.getTenThongBao(),
                 tb.getNoiDung(),
+                ThongBaoTomTat.createTomTat(tb.getNoiDung()),
                 tenNguoiTao,
                 tbnd.isDaXem(),
                 tbnd.getXemLuc(),

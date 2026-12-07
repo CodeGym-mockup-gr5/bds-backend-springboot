@@ -37,6 +37,7 @@ public class ThongBaoService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final ThongBaoNguoiDungRepository thongBaoNguoiDungRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final ThongBaoHtmlSanitizer thongBaoHtmlSanitizer;
 
     public PageResponse<ThongBaoResponse> findThongBao(Pageable pageable) {
         Page<ThongBao> page = thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable);
@@ -60,6 +61,7 @@ public class ThongBaoService {
 
     @Transactional
     public ThongBaoResponse createThongBao(CreateThongBaoRequest request, Long userId) {
+        String noiDungDaLoc = thongBaoHtmlSanitizer.sanitizeNoiDung(request.noiDung());
         TaiKhoan taiKhoan = taiKhoanRepository.findWithChuSoHuuById(userId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản người tạo"));
         NhanVien nhanVien = taiKhoan.getNhanVien();
@@ -69,7 +71,7 @@ public class ThongBaoService {
 
         ThongBao thongBao = new ThongBao();
         thongBao.setTenThongBao(request.tenThongBao().trim());
-        thongBao.setNoiDung(request.noiDung().trim());
+        thongBao.setNoiDung(noiDungDaLoc);
         thongBao.setNgay(request.ngay());
         thongBao.setNguoiTao(nhanVien);
 
@@ -139,11 +141,12 @@ public class ThongBaoService {
 
     @Transactional
     public ThongBaoResponse updateThongBao(Long id, UpdateThongBaoRequest request) {
+        String noiDungDaLoc = thongBaoHtmlSanitizer.sanitizeNoiDung(request.noiDung());
         ThongBao thongBao = thongBaoRepository.findWithNguoiTaoById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo với mã " + id));
 
         thongBao.setTenThongBao(request.tenThongBao().trim());
-        thongBao.setNoiDung(request.noiDung().trim());
+        thongBao.setNoiDung(noiDungDaLoc);
         thongBao.setNgay(request.ngay());
 
         ThongBao updated = thongBaoRepository.save(thongBao);
