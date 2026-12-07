@@ -27,7 +27,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
-    private final TaiKhoanRepository taiKhoanRepository;
+    private final TaiKhoanHopLeChecker taiKhoanHopLeChecker;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -35,7 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         Optional<JwtPrincipal> principal = parsePrincipal(request);
         if (principal.isPresent()) {
             Long taiKhoanId = principal.get().userId();
-            if (!isTaiKhoanHopLe(taiKhoanId)) {
+            if (!taiKhoanHopLeChecker.isTaiKhoanHopLe(taiKhoanId)) {
                 log.warn("Chặn request của tài khoản bị khóa hoặc không còn hiệu lực, id={}", taiKhoanId);
                 writeTaiKhoanKhongHopLe(response);
                 return;
@@ -57,15 +57,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return Optional.empty();
         }
         return jwtService.parse(token);
-    }
-
-    private boolean isTaiKhoanHopLe(Long taiKhoanId) {
-        if (taiKhoanId == null) {
-            return false;
-        }
-        return taiKhoanRepository.findWithChuSoHuuById(taiKhoanId)
-                .map(taiKhoan -> !taiKhoan.isBiKhoa() && taiKhoan.chuSoHuuConHieuLuc())
-                .orElse(false);
     }
 
     private static void writeTaiKhoanKhongHopLe(HttpServletResponse response) throws IOException {

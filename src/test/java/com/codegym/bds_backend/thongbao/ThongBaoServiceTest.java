@@ -37,6 +37,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -52,6 +53,9 @@ class ThongBaoServiceTest {
 
     @Mock
     private ThongBaoNguoiDungRepository thongBaoNguoiDungRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private ThongBaoService thongBaoService;
@@ -158,6 +162,15 @@ class ThongBaoServiceTest {
         assertNotNull(savedStatuses.get(0).getXemLuc());
         assertFalse(savedStatuses.get(1).isDaXem());
         assertNull(savedStatuses.get(1).getXemLuc());
+
+        ArgumentCaptor<ThongBaoDaTaoEvent> eventCaptor = ArgumentCaptor.forClass(ThongBaoDaTaoEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        ThongBaoDaTaoEvent event = eventCaptor.getValue();
+        assertEquals(2L, event.thongBaoId());
+        assertEquals("Thông báo mới", event.tenThongBao());
+        assertEquals(LocalDate.of(2026, 9, 2), event.ngay());
+        assertNotNull(event.createdAt());
+        assertEquals(List.of(20L), event.taiKhoanNhanIds());
     }
 
     @Test
@@ -172,6 +185,7 @@ class ThongBaoServiceTest {
         when(taiKhoanRepository.findWithChuSoHuuById(10L)).thenReturn(Optional.of(taiKhoan));
 
         assertThrows(BusinessException.class, () -> thongBaoService.createThongBao(request, 10L));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

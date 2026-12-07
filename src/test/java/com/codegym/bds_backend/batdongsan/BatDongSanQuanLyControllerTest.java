@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.JwtService;
+import com.codegym.bds_backend.auth.TaiKhoanHopLeChecker;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TokenBlacklistService;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLyItemResponse;
@@ -45,7 +46,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @WebMvcTest(controllers = BatDongSanQuanLyController.class)
-@Import({SecurityConfig.class, AppConfig.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, AppConfig.class, GlobalExceptionHandler.class, TaiKhoanHopLeChecker.class})
 class BatDongSanQuanLyControllerTest {
 
     private static final String URL_QUAN_LY = "/api/v1/bat-dong-san/quan-ly";

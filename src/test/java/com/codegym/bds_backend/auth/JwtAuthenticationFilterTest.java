@@ -52,7 +52,8 @@ class JwtAuthenticationFilterTest {
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        filter = new JwtAuthenticationFilter(jwtService, tokenBlacklistService, taiKhoanRepository);
+        filter = new JwtAuthenticationFilter(
+                jwtService, tokenBlacklistService, new TaiKhoanHopLeChecker(taiKhoanRepository));
     }
 
     @AfterEach
