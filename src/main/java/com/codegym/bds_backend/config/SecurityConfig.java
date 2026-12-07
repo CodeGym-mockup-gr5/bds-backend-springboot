@@ -2,7 +2,7 @@ package com.codegym.bds_backend.config;
 
 import com.codegym.bds_backend.auth.JwtAuthenticationFilter;
 import com.codegym.bds_backend.auth.JwtService;
-import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.auth.TaiKhoanHopLeChecker;
 import com.codegym.bds_backend.auth.TokenBlacklistService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -34,7 +34,7 @@ public class SecurityConfig {
     private final AppProperties props;
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
-    private final TaiKhoanRepository taiKhoanRepository;
+    private final TaiKhoanHopLeChecker taiKhoanHopLeChecker;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -53,6 +53,7 @@ public class SecurityConfig {
                                 .authenticated()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
 
                         .requestMatchers("/api/v1/bat-dong-san/moi-dang").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/bat-dong-san/quan-ly")
@@ -74,7 +75,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, e) -> writeError(
                                 res, HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền thực hiện chức năng này")))
 
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, tokenBlacklistService, taiKhoanRepository),
+                .addFilterBefore(
+                        new JwtAuthenticationFilter(jwtService, tokenBlacklistService, taiKhoanHopLeChecker),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

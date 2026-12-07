@@ -18,6 +18,7 @@ import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +36,7 @@ public class ThongBaoService {
     private final ThongBaoRepository thongBaoRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final ThongBaoNguoiDungRepository thongBaoNguoiDungRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PageResponse<ThongBaoResponse> findThongBao(Pageable pageable) {
         Page<ThongBao> page = thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable);
@@ -72,7 +74,10 @@ public class ThongBaoService {
         thongBao.setNguoiTao(nhanVien);
 
         ThongBao saved = thongBaoRepository.save(thongBao);
-        taoTrangThaiChoTaiKhoanHoatDong(saved, userId);
+        LocalDateTime thoiDiemTao = LocalDateTime.now(MUI_GIO_VN);
+        List<Long> taiKhoanNhanIds = taoTrangThaiChoTaiKhoanHoatDong(saved, userId, thoiDiemTao);
+        eventPublisher.publishEvent(new ThongBaoDaTaoEvent(
+                saved.getId(), saved.getTenThongBao(), saved.getNgay(), thoiDiemTao, taiKhoanNhanIds));
         log.info("Tạo mới thông báo id={} bởi nhân viên id={}", saved.getId(), nhanVien.getId());
         return ThongBaoResponse.fromEntity(saved);
     }
@@ -108,12 +113,12 @@ public class ThongBaoService {
         return new DanhDauTatCaDaDocResponse(soDaCapNhat);
     }
 
-    private void taoTrangThaiChoTaiKhoanHoatDong(ThongBao thongBao, Long nguoiTaoTaiKhoanId) {
+    private List<Long> taoTrangThaiChoTaiKhoanHoatDong(
+            ThongBao thongBao, Long nguoiTaoTaiKhoanId, LocalDateTime thoiDiemTao) {
         List<TaiKhoan> danhSachTaiKhoan = taiKhoanRepository.findAllDangHoatDong();
         if (danhSachTaiKhoan == null || danhSachTaiKhoan.isEmpty()) {
-            return;
+            return List.of();
         }
-        LocalDateTime thoiDiemTao = LocalDateTime.now(MUI_GIO_VN);
         List<ThongBaoNguoiDung> danhSachTrangThai = danhSachTaiKhoan.stream()
                 .map(tk -> {
                     ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
@@ -126,6 +131,10 @@ public class ThongBaoService {
                 })
                 .toList();
         thongBaoNguoiDungRepository.saveAll(danhSachTrangThai);
+        return danhSachTaiKhoan.stream()
+                .map(TaiKhoan::getId)
+                .filter(id -> id != null && !id.equals(nguoiTaoTaiKhoanId))
+                .toList();
     }
 
     @Transactional
