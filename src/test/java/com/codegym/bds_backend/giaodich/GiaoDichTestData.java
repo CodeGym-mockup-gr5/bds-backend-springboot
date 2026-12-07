@@ -10,7 +10,6 @@ import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.khachhang.KhachHang;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhucau.NhuCau;
 import com.codegym.bds_backend.nhucau.TrangThaiNhuCau;
@@ -44,7 +43,7 @@ final class GiaoDichTestData {
         nv.setDiaChi("Địa chỉ kiểm thử");
         nv.setSoDienThoai(soDienThoai);
         nv.setEmail(maNv.toLowerCase() + "@kiemthu.local");
-        nv.setChucVu(ChucVu.NHAN_VIEN);
+        nv.setChucVu("NHAN_VIEN");
         nv.setLaAdmin(laAdmin);
         entityManager.persist(nv);
         return nv;

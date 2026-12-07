@@ -1,5 +1,7 @@
 package com.codegym.bds_backend.nhanvien;
 
+import com.codegym.bds_backend.chucvu.ChucVu;
+import com.codegym.bds_backend.chucvu.ChucVuRepository;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.nhanvien.dto.NhanVienProfileResponse;
 import com.codegym.bds_backend.nhanvien.dto.UpdateNhanVienProfileRequest;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NhanVienProfileService {
 
     private final NhanVienRepository nhanVienRepository;
+    private final ChucVuRepository chucVuRepository;
 
     @Transactional(readOnly = true)
     public NhanVienProfileResponse getProfileNhanVien(Long taiKhoanId) {
@@ -40,7 +43,8 @@ public class NhanVienProfileService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy thông tin nhân viên cho tài khoản này"));
     }
 
-    private static NhanVienProfileResponse toResponse(NhanVien nv) {
+    private NhanVienProfileResponse toResponse(NhanVien nv) {
+        String tenChucVu = chucVuRepository.findByMa(nv.getChucVu()).map(ChucVu::getTen).orElse(null);
         return new NhanVienProfileResponse(
                 nv.getId(),
                 nv.getMaNv(),
@@ -51,6 +55,7 @@ public class NhanVienProfileService {
                 nv.getSoDienThoai(),
                 nv.getEmail(),
                 nv.getChucVu(),
+                tenChucVu,
                 nv.isLaAdmin());
     }
 }

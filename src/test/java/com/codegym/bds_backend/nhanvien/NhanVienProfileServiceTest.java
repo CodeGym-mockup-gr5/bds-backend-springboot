@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.codegym.bds_backend.chucvu.ChucVu;
+import com.codegym.bds_backend.chucvu.ChucVuRepository;
 import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.nhanvien.dto.NhanVienProfileResponse;
@@ -26,6 +28,9 @@ class NhanVienProfileServiceTest {
     @Mock
     private NhanVienRepository nhanVienRepository;
 
+    @Mock
+    private ChucVuRepository chucVuRepository;
+
     @InjectMocks
     private NhanVienProfileService profileService;
 
@@ -42,13 +47,17 @@ class NhanVienProfileServiceTest {
         nhanVien.setDiaChi("12 ngõ 34 đường Nguyễn Trãi, Hà Nội");
         nhanVien.setSoDienThoai("0912345601");
         nhanVien.setEmail("long.nt@example.com");
-        nhanVien.setChucVu(ChucVu.TRUONG_PHONG);
+        nhanVien.setChucVu("TRUONG_PHONG");
         nhanVien.setLaAdmin(true);
     }
 
     @Test
     void shouldGetProfileNhanVienSuccessfully() {
         when(nhanVienRepository.findByTaiKhoanId(1L)).thenReturn(Optional.of(nhanVien));
+        ChucVu truongPhong = new ChucVu();
+        truongPhong.setMa("TRUONG_PHONG");
+        truongPhong.setTen("Trưởng phòng");
+        when(chucVuRepository.findByMa("TRUONG_PHONG")).thenReturn(Optional.of(truongPhong));
 
         NhanVienProfileResponse response = profileService.getProfileNhanVien(1L);
 
@@ -56,7 +65,8 @@ class NhanVienProfileServiceTest {
         assertEquals("MNV-101", response.maNv());
         assertEquals("Nguyễn Thành Long", response.hoTen());
         assertEquals("long.nt@example.com", response.email());
-        assertEquals(ChucVu.TRUONG_PHONG, response.chucVu());
+        assertEquals("TRUONG_PHONG", response.chucVu());
+        assertEquals("Trưởng phòng", response.tenChucVu());
     }
 
     @Test
@@ -84,7 +94,7 @@ class NhanVienProfileServiceTest {
         assertEquals("Địa chỉ mới cập nhật", updated.diaChi());
         assertEquals("long.nt@example.com", updated.email());
         assertEquals("0912345601", updated.soDienThoai());
-        assertEquals(ChucVu.TRUONG_PHONG, updated.chucVu());
+        assertEquals("TRUONG_PHONG", updated.chucVu());
         verify(nhanVienRepository).save(nhanVien);
     }
 }

@@ -16,7 +16,6 @@ import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.giaodich.GiaoDich;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -305,7 +304,7 @@ class BatDongSanQuanLyRepositoryIntegrationTest {
         nv.setDiaChi("Đà Nẵng");
         nv.setSoDienThoai(sdt);
         nv.setEmail(email);
-        nv.setChucVu(ChucVu.NHAN_VIEN);
+        nv.setChucVu("NHAN_VIEN");
         nv.setLaAdmin(laAdmin);
         entityManager.persist(nv);
         return nv;

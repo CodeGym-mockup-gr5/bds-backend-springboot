@@ -1,7 +1,6 @@
 package com.codegym.bds_backend.nhanvien.dto;
 
 import com.codegym.bds_backend.common.enums.GioiTinh;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import java.time.LocalDate;
 
 public record NhanVienProfileResponse(
@@ -13,7 +12,8 @@ public record NhanVienProfileResponse(
         String diaChi,
         String soDienThoai,
         String email,
-        ChucVu chucVu,
+        String chucVu,
+        String tenChucVu,
         boolean laAdmin) {
 }
 

@@ -46,7 +46,7 @@ class NhanVienAgeValidationTest {
                 "123 Đường Láng, Hà Nội",
                 "0912345678",
                 "a.nv@example.com",
-                ChucVu.NHAN_VIEN,
+                "NHAN_VIEN",
                 false,
                 "a.nv");
 
@@ -64,7 +64,7 @@ class NhanVienAgeValidationTest {
                 "123 Đường Láng, Hà Nội",
                 "0912345678",
                 "a.nv@example.com",
-                ChucVu.NHAN_VIEN,
+                "NHAN_VIEN",
                 false,
                 "a.nv");
 
@@ -85,7 +85,7 @@ class NhanVienAgeValidationTest {
                 "123 Đường Láng, Hà Nội",
                 "0912345678",
                 "a.nv@example.com",
-                ChucVu.NHAN_VIEN,
+                "NHAN_VIEN",
                 false);
 
         Set<ConstraintViolation<UpdateNhanVienRequest>> violations = validator.validate(req);

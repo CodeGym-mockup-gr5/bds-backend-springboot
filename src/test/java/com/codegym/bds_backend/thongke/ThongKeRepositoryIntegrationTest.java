@@ -16,7 +16,6 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.giaodich.GiaoDich;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKeItemResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
@@ -228,7 +227,7 @@ class ThongKeRepositoryIntegrationTest {
         nv.setDiaChi("Hà Nội");
         nv.setSoDienThoai(sdt);
         nv.setEmail(email);
-        nv.setChucVu(ChucVu.NHAN_VIEN);
+        nv.setChucVu("NHAN_VIEN");
         nv.setLaAdmin(laAdmin);
         entityManager.persist(nv);
         return nv;
