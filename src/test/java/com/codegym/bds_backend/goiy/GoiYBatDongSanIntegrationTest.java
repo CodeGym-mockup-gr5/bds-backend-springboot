@@ -19,7 +19,6 @@ import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.goiy.dto.GoiYBatDongSanResponse;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import com.codegym.bds_backend.nhucau.NhuCau;
@@ -137,7 +136,7 @@ class GoiYBatDongSanIntegrationTest {
         nhanVien.setDiaChi("Địa chỉ kiểm thử");
         nhanVien.setSoDienThoai("0985850000");
         nhanVien.setEmail("it85.admin@kiemthu.local");
-        nhanVien.setChucVu(ChucVu.TRUONG_PHONG);
+        nhanVien.setChucVu("TRUONG_PHONG");
         nhanVien.setLaAdmin(true);
         return nhanVien;
     }

@@ -3,7 +3,6 @@ package com.codegym.bds_backend.auth;
 import com.codegym.bds_backend.common.enums.GioiTinh;
 import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.config.AppProperties;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
 import java.time.LocalDate;
@@ -16,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AdminBootstrapService {
+    private static final String CHUC_VU_ADMIN = "TRUONG_PHONG";
+
     private final NhanVienRepository nhanVienRepository;
     private final TaiKhoanService taiKhoanService;
     private final AppProperties props;
@@ -33,7 +34,7 @@ public class AdminBootstrapService {
         admin.setDiaChi("Chưa cập nhật");
         admin.setSoDienThoai(config.soDienThoai());
         admin.setEmail(config.email());
-        admin.setChucVu(ChucVu.TRUONG_PHONG);
+        admin.setChucVu(CHUC_VU_ADMIN);
         admin.setLaAdmin(true);
         admin = nhanVienRepository.saveAndFlush(admin);
         admin.setMaNv(MaHienThi.format(MaHienThi.NHAN_VIEN, admin.getId()));

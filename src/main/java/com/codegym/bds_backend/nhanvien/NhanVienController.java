@@ -41,7 +41,7 @@ public class NhanVienController {
             @RequestParam(required = false) String maNv,
             @RequestParam(required = false) String tenNv,
             @RequestParam(required = false) String hoTen,
-            @RequestParam(required = false) ChucVu chucVu,
+            @RequestParam(required = false) String chucVu,
             @RequestParam(required = false) String email,
             @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         String nameFilter = (tenNv != null && !tenNv.isBlank()) ? tenNv : hoTen;

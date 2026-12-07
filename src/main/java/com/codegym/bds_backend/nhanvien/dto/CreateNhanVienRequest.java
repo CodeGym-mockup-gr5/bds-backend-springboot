@@ -1,7 +1,6 @@
 package com.codegym.bds_backend.nhanvien.dto;
 
 import com.codegym.bds_backend.common.enums.GioiTinh;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.validation.DuTuoiLaoDong;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -35,8 +34,9 @@ public record CreateNhanVienRequest(
         @Size(max = 254, message = "Email tối đa 254 ký tự")
         String email,
 
-        @NotNull(message = "Vui lòng chọn chức vụ")
-        ChucVu chucVu,
+        @NotBlank(message = "Vui lòng chọn chức vụ")
+        @Size(max = 20, message = "Chức vụ không hợp lệ")
+        String chucVu,
 
         Boolean laAdmin,
 

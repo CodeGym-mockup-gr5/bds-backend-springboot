@@ -3,6 +3,8 @@ package com.codegym.bds_backend.nhanvien;
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TaiKhoanService;
+import com.codegym.bds_backend.chucvu.ChucVu;
+import com.codegym.bds_backend.chucvu.ChucVuRepository;
 import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
@@ -12,6 +14,9 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.dto.CreateNhanVienRequest;
 import com.codegym.bds_backend.nhanvien.dto.NhanVienResponse;
 import com.codegym.bds_backend.nhanvien.dto.UpdateNhanVienRequest;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -24,29 +29,35 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NhanVienService {
     private static final String TRUONG_LA_ADMIN = "laAdmin";
+    private static final String TRUONG_CHUC_VU = "chucVu";
+    private static final String MSG_CHUC_VU_KHONG_HOP_LE = "Chức vụ không hợp lệ";
 
     private final NhanVienRepository nhanVienRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final TaiKhoanService taiKhoanService;
     private final KhachHangRepository khachHangRepository;
+    private final ChucVuRepository chucVuRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<NhanVienResponse> findDanhSachNhanVien(
-            String maNv, String hoTen, ChucVu chucVu, String email, Pageable pageable) {
+            String maNv, String hoTen, String chucVu, String email, Pageable pageable) {
         String cleanMaNv = (maNv != null && !maNv.isBlank()) ? maNv.trim() : null;
         String cleanHoTen = (hoTen != null && !hoTen.isBlank()) ? hoTen.trim() : null;
         String cleanEmail = (email != null && !email.isBlank()) ? email.trim() : null;
+        String cleanChucVu = (chucVu != null && !chucVu.isBlank()) ? chucVu.trim() : null;
 
         Page<NhanVien> page = nhanVienRepository.searchNhanVien(
-                cleanMaNv, cleanHoTen, chucVu, cleanEmail, pageable);
-        return PageResponse.of(page.map(NhanVienResponse::fromEntity));
+                cleanMaNv, cleanHoTen, cleanChucVu, cleanEmail, pageable);
+        Map<String, String> tenTheoMa = findTenChucVuTheoMa(
+                page.getContent().stream().map(NhanVien::getChucVu).collect(Collectors.toSet()));
+        return PageResponse.of(page.map(nv -> NhanVienResponse.fromEntity(nv, tenTheoMa.get(nv.getChucVu()))));
     }
 
     @Transactional(readOnly = true)
     public NhanVienResponse findNhanVienById(Long id) {
         NhanVien nv = nhanVienRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy nhân viên"));
-        return NhanVienResponse.fromEntity(nv);
+        return toResponse(nv);
     }
 
     @Transactional
@@ -59,6 +70,7 @@ public class NhanVienService {
         String email = request.email().trim().toLowerCase();
         String soDienThoai = request.soDienThoai().trim();
         String diaChi = request.diaChi().trim();
+        String maChucVu = kiemTraChucVuHopLe(request.chucVu());
 
         if (nhanVienRepository.existsEmailIgnoreCaseIncludingDeleted(email)
                 || khachHangRepository.existsByEmailIgnoreCase(email)) {
@@ -83,7 +95,7 @@ public class NhanVienService {
         nv.setDiaChi(diaChi);
         nv.setSoDienThoai(soDienThoai);
         nv.setEmail(email);
-        nv.setChucVu(request.chucVu());
+        nv.setChucVu(maChucVu);
         nv.setLaAdmin(false);
 
         nv = nhanVienRepository.saveAndFlush(nv);
@@ -91,7 +103,7 @@ public class NhanVienService {
 
         taiKhoanService.createTaiKhoanChoNhanVien(nv, tenDangNhap);
         log.info("Tạo mới nhân viên thành công, id: {}, mã: {}", nv.getId(), nv.getMaNv());
-        return NhanVienResponse.fromEntity(nv);
+        return toResponse(nv);
     }
 
     @Transactional
@@ -105,6 +117,10 @@ public class NhanVienService {
 
         String newEmail = request.email().trim().toLowerCase();
         String newPhone = request.soDienThoai().trim();
+        String maChucVu = request.chucVu().trim();
+        if (!maChucVu.equals(nv.getChucVu())) {
+            kiemTraChucVuHopLe(maChucVu);
+        }
 
         if (!nv.getEmail().equalsIgnoreCase(newEmail)) {
             if (nhanVienRepository.existsByEmailIgnoreCaseAndIdNot(newEmail, id)
@@ -125,11 +141,11 @@ public class NhanVienService {
         nv.setNgaySinh(request.ngaySinh());
         nv.setGioiTinh(request.gioiTinh());
         nv.setDiaChi(request.diaChi().trim());
-        nv.setChucVu(request.chucVu());
+        nv.setChucVu(maChucVu);
 
         nv = nhanVienRepository.save(nv);
         log.info("Cập nhật thông tin nhân viên thành công, id: {}", id);
-        return NhanVienResponse.fromEntity(nv);
+        return toResponse(nv);
     }
 
     @Transactional
@@ -147,5 +163,26 @@ public class NhanVienService {
 
         nhanVienRepository.delete(nv);
         log.info("Xóa mềm nhân viên thành công, id: {}", id);
+    }
+
+    private String kiemTraChucVuHopLe(String chucVu) {
+        String ma = chucVu.trim();
+        if (!chucVuRepository.existsByMaAndDeletedAtIsNull(ma)) {
+            throw BadRequestException.fieldError(TRUONG_CHUC_VU, MSG_CHUC_VU_KHONG_HOP_LE);
+        }
+        return ma;
+    }
+
+    private Map<String, String> findTenChucVuTheoMa(Set<String> maChucVu) {
+        if (maChucVu.isEmpty()) {
+            return Map.of();
+        }
+        return chucVuRepository.findByMaIn(maChucVu).stream()
+                .collect(Collectors.toMap(ChucVu::getMa, ChucVu::getTen));
+    }
+
+    private NhanVienResponse toResponse(NhanVien nv) {
+        String tenChucVu = chucVuRepository.findByMa(nv.getChucVu()).map(ChucVu::getTen).orElse(null);
+        return NhanVienResponse.fromEntity(nv, tenChucVu);
     }
 }

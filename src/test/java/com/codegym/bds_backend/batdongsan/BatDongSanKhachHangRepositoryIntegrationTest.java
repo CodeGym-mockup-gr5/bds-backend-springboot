@@ -13,7 +13,6 @@ import com.codegym.bds_backend.common.enums.ViTri;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.khachhang.KhachHang;
-import com.codegym.bds_backend.nhanvien.ChucVu;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -172,7 +171,7 @@ class BatDongSanKhachHangRepositoryIntegrationTest {
         nv.setDiaChi("Đà Nẵng");
         nv.setSoDienThoai(sdt);
         nv.setEmail(email);
-        nv.setChucVu(ChucVu.NHAN_VIEN);
+        nv.setChucVu("NHAN_VIEN");
         nv.setLaAdmin(laAdmin);
         entityManager.persist(nv);
         return nv;

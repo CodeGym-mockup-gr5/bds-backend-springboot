@@ -54,10 +54,8 @@ public class NhanVien {
     @Column(name = "email", nullable = false, length = 254)
     private String email;
 
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "chuc_vu", nullable = false, length = 20)
-    private ChucVu chucVu;
+    private String chucVu;
 
     @Column(name = "la_admin", nullable = false)
     private boolean laAdmin;

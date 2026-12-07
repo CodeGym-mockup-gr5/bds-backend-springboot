@@ -43,9 +43,11 @@ public interface NhanVienRepository extends JpaRepository<NhanVien, Long> {
     Page<NhanVien> searchNhanVien(
             @Param("maNv") String maNv,
             @Param("hoTen") String hoTen,
-            @Param("chucVu") ChucVu chucVu,
+            @Param("chucVu") String chucVu,
             @Param("email") String email,
             Pageable pageable);
+
+    long countByChucVu(String chucVu);
 
     List<NhanVien> findAllByLaAdminTrue();
 
