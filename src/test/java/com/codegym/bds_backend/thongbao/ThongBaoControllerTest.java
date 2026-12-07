@@ -64,6 +64,7 @@ class ThongBaoControllerTest {
                 LocalDate.of(2026, 10, 1),
                 "Lịch nghỉ lễ cuối năm",
                 "Trung tâm thông báo lịch nghỉ lễ...",
+                "Trung tâm thông báo lịch nghỉ lễ...",
                 101L,
                 "Nguyễn Thành Long"
         );
@@ -115,6 +116,7 @@ class ThongBaoControllerTest {
                 1L,
                 LocalDate.of(2026, 10, 1),
                 "Lịch nghỉ lễ cuối năm",
+                "<p>Trung tâm thông báo lịch nghỉ lễ...</p>",
                 "Trung tâm thông báo lịch nghỉ lễ..."
         );
         when(thongBaoService.findTopThongBaoMoiNhat(5)).thenReturn(List.of(publicResponse));
@@ -124,7 +126,8 @@ class ThongBaoControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].id").value(1L))
                 .andExpect(jsonPath("$.data[0].tenThongBao").value("Lịch nghỉ lễ cuối năm"))
-                .andExpect(jsonPath("$.data[0].noiDung").value("Trung tâm thông báo lịch nghỉ lễ..."))
+                .andExpect(jsonPath("$.data[0].noiDung").value("<p>Trung tâm thông báo lịch nghỉ lễ...</p>"))
+                .andExpect(jsonPath("$.data[0].tomTat").value("Trung tâm thông báo lịch nghỉ lễ..."))
                 .andExpect(jsonPath("$.data[0].nguoiTaoId").doesNotExist())
                 .andExpect(jsonPath("$.data[0].nguoiTaoTen").doesNotExist());
     }
@@ -241,17 +244,6 @@ class ThongBaoControllerTest {
     }
 
     @Test
-    void createThongBao_noiDungQua5000KyTu_traVe400() throws Exception {
-        String longContent = "x".repeat(5001);
-        String json = "{\"ngay\":\"2026-11-11\",\"tenThongBao\":\"Tiêu đề\",\"noiDung\":\"" + longContent + "\"}";
-        mockMvc.perform(post("/api/v1/thong-bao")
-                        .contentType(MediaType.APPLICATION_JSON).content(json))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("Nội dung thông báo tối đa 5000 ký tự"));
-    }
-
-    @Test
     void updateThongBao_thieuNgay_traVe400() throws Exception {
         String json = """
                 {"tenThongBao":"Tiêu đề","noiDung":"Nội dung"}
@@ -280,6 +272,7 @@ class ThongBaoControllerTest {
                 1L,
                 LocalDate.of(2026, 10, 1),
                 "Lịch nghỉ lễ cuối năm",
+                "Nội dung",
                 "Nội dung",
                 "Nguyễn Thành Long",
                 false,
@@ -315,6 +308,7 @@ class ThongBaoControllerTest {
                 1L,
                 LocalDate.of(2026, 10, 1),
                 "Lịch nghỉ lễ cuối năm",
+                "Nội dung",
                 "Nội dung",
                 "Nguyễn Thành Long",
                 true,

@@ -10,13 +10,14 @@ import static org.mockito.Mockito.when;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.upload.HinhAnhCloudinaryService;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
@@ -31,8 +32,12 @@ class BatDongSanUploadServiceTest {
     @Mock
     private Uploader uploader;
 
-    @InjectMocks
     private BatDongSanUploadService uploadService;
+
+    @BeforeEach
+    void setUp() {
+        uploadService = new BatDongSanUploadService(new HinhAnhCloudinaryService(cloudinary));
+    }
 
     @Test
     void shouldUploadImagesSuccessfully() throws IOException {
