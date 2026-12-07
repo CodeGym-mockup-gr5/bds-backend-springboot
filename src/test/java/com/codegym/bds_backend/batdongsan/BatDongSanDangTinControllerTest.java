@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.JwtService;
+import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.auth.TokenBlacklistService;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanResponse;
 import com.codegym.bds_backend.batdongsan.dto.HinhAnhBdsDto;
@@ -54,6 +55,9 @@ class BatDongSanDangTinControllerTest {
 
     @MockitoBean
     private TokenBlacklistService tokenBlacklistService;
+
+    @MockitoBean
+    private TaiKhoanRepository taiKhoanRepository;
 
     @Test
     void shouldCreateBatDongSanWithCoordinates() throws Exception {
