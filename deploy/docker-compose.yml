@@ -1,0 +1,55 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Cần đặt DB_PASSWORD trong file .env}
+      MYSQL_DATABASE: bds_broker
+      TZ: Asia/Ho_Chi_Minh
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - bds-mysql-data:/var/lib/mysql
+      - ../database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    image: ghcr.io/codegym-mockup-gr5/bds-backend-springboot:${IMAGE_TAG:-develop}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: bds_broker
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?Cần đặt DB_PASSWORD trong file .env}
+      JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET trong file .env, tối thiểu 32 ký tự}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@realia.local}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@realia.local}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      APP_CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:-http://localhost}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    image: ghcr.io/codegym-mockup-gr5/bds-frontend-reactjs:${IMAGE_TAG:-develop}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:8080"
+
+volumes:
+  bds-mysql-data:
