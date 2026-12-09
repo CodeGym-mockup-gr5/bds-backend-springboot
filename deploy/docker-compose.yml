@@ -39,7 +39,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-no-reply@realia.local}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@realia.local}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
-      APP_CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:-http://localhost}
+      APP_CORS_ALLOWEDORIGINS: ${FRONTEND_URL:-http://localhost}
     ports:
       - "8080:8080"
 
