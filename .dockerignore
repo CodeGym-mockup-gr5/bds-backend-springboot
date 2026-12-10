@@ -1,0 +1,7 @@
+.git
+.github
+target
+database
+deploy
+*.md
+application-local.yml

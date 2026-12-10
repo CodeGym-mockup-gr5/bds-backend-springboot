@@ -41,3 +41,4 @@ docs/
 # Cấu hình bí mật
 application-local.yml
 .env
+deploy/.env
