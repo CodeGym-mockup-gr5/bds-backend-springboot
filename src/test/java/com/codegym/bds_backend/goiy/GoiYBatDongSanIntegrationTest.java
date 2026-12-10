@@ -123,6 +123,16 @@ class GoiYBatDongSanIntegrationTest {
         assertTrue(nhuCauRepository.findById(nhuCauCuaKhachDaXoaId).isPresent());
     }
 
+    @Test
+    void shouldChiGoiYCanHoWhenNhuCauLaCanHo() {
+        List<GoiYBatDongSanResponse> ketQua = goiYBatDongSanService.findGoiYBatDongSan(taiKhoanAdminId, 1601L);
+
+        assertTrue(ids(ketQua).containsAll(List.of(1601L, 1602L, 1603L, 1604L)));
+        ketQua.forEach(item -> assertEquals(LoaiBds.CAN_HO, item.batDongSan().loaiBds()));
+        assertEquals(1603L, ketQua.get(0).batDongSan().id());
+        assertEquals(100, ketQua.get(0).diemPhuHop());
+    }
+
     private static List<Long> ids(List<GoiYBatDongSanResponse> ketQua) {
         return ketQua.stream().map(item -> item.batDongSan().id()).toList();
     }

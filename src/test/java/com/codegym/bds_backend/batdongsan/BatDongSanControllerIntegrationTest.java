@@ -93,6 +93,14 @@ class BatDongSanControllerIntegrationTest {
     }
 
     @Test
+    void shouldReturnOnlyCanHoWhenFilterByLoaiCanHo() throws Exception {
+        mockMvc.perform(get(URL).param("loaiBds", "CAN_HO").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].maBds", hasItems("BDS1601", "BDS1602", "BDS1603", "BDS1604")))
+                .andExpect(jsonPath("$.data.content[*].loaiBds", everyItem(is("CAN_HO"))));
+    }
+
+    @Test
     @WithMockUser(roles = "NHAN_VIEN")
     void shouldFilterByStatusWhenStaffSearchesAvailableLand() throws Exception {
         mockMvc.perform(get(URL)
