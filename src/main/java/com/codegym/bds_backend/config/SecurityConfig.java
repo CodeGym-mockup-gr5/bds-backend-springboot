@@ -62,6 +62,8 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "NHAN_VIEN")
 
                         .requestMatchers(HttpMethod.GET, "/api/v1/bat-dong-san/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/du-an/lua-chon").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/du-an", "/api/v1/du-an/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/thong-bao/cua-toi", "/api/v1/thong-bao/chua-doc")
                                 .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/thong-bao/**").permitAll()

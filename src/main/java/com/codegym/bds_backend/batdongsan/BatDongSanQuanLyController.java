@@ -1,8 +1,10 @@
 package com.codegym.bds_backend.batdongsan;
 
 import com.codegym.bds_backend.auth.JwtPrincipal;
+import com.codegym.bds_backend.batdongsan.dto.BatDongSanDetailResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLyItemResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
+import com.codegym.bds_backend.batdongsan.dto.GanDuAnRequest;
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +18,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,6 +47,21 @@ public class BatDongSanQuanLyController {
         return ApiResponse.ok(
                 batDongSanQuanLyService.findDanhSachBatDongSanQuanLy(taiKhoanId, request),
                 "Lấy danh sách bất động sản thành công");
+    }
+
+    @PutMapping("/{id}/du-an")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Gắn hoặc gỡ bất động sản khỏi dự án (Chỉ Admin)",
+            description = "duAnId là id dự án chưa xóa; gửi null để gỡ. Trả chi tiết bất động sản sau khi cập nhật.")
+    public ApiResponse<BatDongSanDetailResponse> updateDuAnCuaBatDongSan(
+            @AuthenticationPrincipal JwtPrincipal principal,
+            @Parameter(description = "Id bất động sản", example = "308") @PathVariable Long id,
+            @Valid @RequestBody GanDuAnRequest request) {
+        Long taiKhoanId = principal != null ? principal.userId() : null;
+        return ApiResponse.ok(
+                batDongSanQuanLyService.updateDuAnCuaBatDongSan(taiKhoanId, id, request.duAnId()),
+                "Cập nhật dự án của bất động sản thành công");
     }
 
     @DeleteMapping("/{id}")

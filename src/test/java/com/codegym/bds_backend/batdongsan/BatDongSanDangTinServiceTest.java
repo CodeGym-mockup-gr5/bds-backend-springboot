@@ -89,7 +89,7 @@ class BatDongSanDangTinServiceTest {
                 "Nhà mới xây đẹp",
                 hinhAnh,
                 null,
-                null);
+                null, null);
     }
 
     @Test
@@ -140,7 +140,7 @@ class BatDongSanDangTinServiceTest {
                 null,
                 List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
                 new BigDecimal("16.0604200"),
-                new BigDecimal("108.2156800"));
+                new BigDecimal("108.2156800"), null);
 
         when(batDongSanRepository.saveAndFlush(any(BatDongSan.class))).thenAnswer(invocation -> {
             BatDongSan bds = invocation.getArgument(0);
@@ -168,7 +168,7 @@ class BatDongSanDangTinServiceTest {
                 null,
                 List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
                 new BigDecimal("16.0604200"),
-                null);
+                null, null);
 
         ThemBatDongSanRequest onlyKinhDo = new ThemBatDongSanRequest(
                 10L,
@@ -182,7 +182,7 @@ class BatDongSanDangTinServiceTest {
                 null,
                 List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
                 null,
-                new BigDecimal("108.2156800"));
+                new BigDecimal("108.2156800"), null);
 
         JwtPrincipal staffPrincipal = new JwtPrincipal(2L, "nhanvien1", List.of("ROLE_NHAN_VIEN"));
 
@@ -258,7 +258,7 @@ class BatDongSanDangTinServiceTest {
                 null,
                 hinhAnhKhongThuTu,
                 null,
-                null);
+                null, null);
 
         when(taiKhoanRepository.findWithChuSoHuuById(1L)).thenReturn(Optional.of(taiKhoan));
         when(batDongSanRepository.saveAndFlush(any(BatDongSan.class))).thenAnswer(invocation -> {
@@ -385,7 +385,7 @@ class BatDongSanDangTinServiceTest {
                 null,
                 List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
                 null,
-                null);
+                null, null);
 
         assertThrows(BadRequestException.class,
                 () -> batDongSanDangTinService.createBatDongSan(principal, requestKhongKhachHang));

@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.codegym.bds_backend.auth.JwtPrincipal;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.exception.GlobalExceptionHandler;
+import com.codegym.bds_backend.common.html.HtmlNoiDungSanitizer;
 import com.codegym.bds_backend.config.AppProperties;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,8 +38,8 @@ class ThongBaoNoiDungHtmlControllerTest {
     void setUp() {
         thongBaoRepository = mock(ThongBaoRepository.class);
         taiKhoanRepository = mock(TaiKhoanRepository.class);
-        ThongBaoHtmlSanitizer sanitizer = new ThongBaoHtmlSanitizer(new AppProperties(
-                null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null));
+        ThongBaoHtmlSanitizer sanitizer = new ThongBaoHtmlSanitizer(new HtmlNoiDungSanitizer(
+                new AppProperties(null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null)));
         ThongBaoService thongBaoService = new ThongBaoService(
                 thongBaoRepository,
                 taiKhoanRepository,

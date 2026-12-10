@@ -2,6 +2,7 @@ package com.codegym.bds_backend.batdongsan;
 
 import com.codegym.bds_backend.common.enums.LoaiBds;
 import com.codegym.bds_backend.common.enums.ViTri;
+import com.codegym.bds_backend.duan.DuAn;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -48,6 +49,10 @@ public class BatDongSan {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "khach_hang_id", nullable = false)
     private KhachHang khachHang;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "du_an_id")
+    private DuAn duAn;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)

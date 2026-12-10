@@ -58,7 +58,9 @@ class BatDongSanQuanLyServiceTest {
         batDongSanQuanLyService = new BatDongSanQuanLyService(
                 batDongSanRepository,
                 taiKhoanRepository,
-                new BatDongSanProperties(10, 100));
+                new BatDongSanProperties(10, 100),
+                null,
+                new BatDongSanMapper());
     }
 
     @Test

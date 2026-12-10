@@ -6,14 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.codegym.bds_backend.common.exception.BadRequestException;
+import com.codegym.bds_backend.common.html.HtmlNoiDungSanitizer;
 import com.codegym.bds_backend.config.AppProperties;
 import org.junit.jupiter.api.Test;
 
 class ThongBaoHtmlSanitizerTest {
     private static final String ANH_HOP_LE = "https://res.cloudinary.com/bds-cloud/image/upload/v1/thong-bao/a.png";
 
-    private final ThongBaoHtmlSanitizer sanitizer = new ThongBaoHtmlSanitizer(new AppProperties(
-            null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null));
+    private final ThongBaoHtmlSanitizer sanitizer = new ThongBaoHtmlSanitizer(new HtmlNoiDungSanitizer(
+            new AppProperties(null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null)));
 
     @Test
     void sanitizeNoiDung_theChoPhep_giuNguyen() {

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -59,5 +60,8 @@ public record ThemBatDongSanRequest(
         @DecimalMin(value = "-180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
         @DecimalMax(value = "180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
         @Digits(integer = 3, fraction = 7, message = "Kinh độ không hợp lệ")
-        BigDecimal kinhDo
+        BigDecimal kinhDo,
+
+        @Positive(message = "Dự án không hợp lệ")
+        Long duAnId
 ) {}

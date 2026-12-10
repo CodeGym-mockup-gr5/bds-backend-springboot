@@ -18,6 +18,7 @@ import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.common.html.HtmlNoiDungSanitizer;
 import com.codegym.bds_backend.config.AppProperties;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
@@ -61,8 +62,8 @@ class ThongBaoServiceTest {
     private ApplicationEventPublisher eventPublisher;
 
     @Spy
-    private ThongBaoHtmlSanitizer thongBaoHtmlSanitizer = new ThongBaoHtmlSanitizer(new AppProperties(
-            null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null));
+    private ThongBaoHtmlSanitizer thongBaoHtmlSanitizer = new ThongBaoHtmlSanitizer(new HtmlNoiDungSanitizer(
+            new AppProperties(null, null, null, new AppProperties.Cloudinary("bds-cloud", "key", "secret"), null)));
 
     @InjectMocks
     private ThongBaoService thongBaoService;
