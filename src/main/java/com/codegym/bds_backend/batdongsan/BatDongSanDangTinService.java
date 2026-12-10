@@ -12,8 +12,11 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.MaHienThi;
+import com.codegym.bds_backend.duan.DuAn;
+import com.codegym.bds_backend.duan.DuAnRepository;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
+import com.codegym.bds_backend.nhanvien.NhanVien;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -37,7 +40,12 @@ public class BatDongSanDangTinService {
     private static final String MSG_BI_TU_CHOI =
             "Yêu cầu đăng tin bán đã bị từ chối. Vui lòng cập nhật thông tin và gửi lại yêu cầu";
 
+    private static final String TRUONG_DU_AN_ID = "duAnId";
+    private static final String MSG_CHI_ADMIN_GAN_DU_AN = "Chỉ Admin được gắn bất động sản vào dự án";
+    private static final String MSG_DU_AN_KHONG_HOP_LE = "Dự án không tồn tại hoặc đã bị xóa";
+
     private final BatDongSanRepository batDongSanRepository;
+    private final DuAnRepository duAnRepository;
     private final KhachHangRepository khachHangRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -50,6 +58,8 @@ public class BatDongSanDangTinService {
         if (request.viDo() != null && request.kinhDo() == null) {
             throw BadRequestException.fieldError("kinhDo", "Vui lòng cung cấp đầy đủ cả vĩ độ và kinh độ");
         }
+
+        DuAn duAn = request.duAnId() == null ? null : findDuAnChoAdmin(principal, request.duAnId());
 
         KhachHang khachHang;
         if (isKhachHang(principal)) {
@@ -67,6 +77,7 @@ public class BatDongSanDangTinService {
 
         BatDongSan bds = new BatDongSan();
         bds.setKhachHang(khachHang);
+        bds.setDuAn(duAn);
         bds.setLoaiBds(request.loaiBds());
         bds.setDiaChi(request.diaChi());
         bds.setViDo(request.viDo());
@@ -107,6 +118,19 @@ public class BatDongSanDangTinService {
     public PageResponse<BatDongSanResponse> getDanhSachBatDongSanMoiDang(Pageable pageable) {
         Page<BatDongSan> page = batDongSanRepository.findAllByOrderByNgayDangDescIdDesc(pageable);
         return PageResponse.of(page.map(bds -> toResponse(bds, bds.getKhachHang())));
+    }
+
+    private DuAn findDuAnChoAdmin(JwtPrincipal principal, Long duAnId) {
+        boolean laAdmin = taiKhoanRepository.findWithChuSoHuuById(principal.userId())
+                .filter(TaiKhoan::chuSoHuuConHieuLuc)
+                .map(TaiKhoan::getNhanVien)
+                .map(NhanVien::isLaAdmin)
+                .orElse(false);
+        if (!laAdmin) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHI_ADMIN_GAN_DU_AN);
+        }
+        return duAnRepository.findById(duAnId)
+                .orElseThrow(() -> BadRequestException.fieldError(TRUONG_DU_AN_ID, MSG_DU_AN_KHONG_HOP_LE));
     }
 
     private static boolean isKhachHang(JwtPrincipal principal) {

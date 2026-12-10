@@ -51,7 +51,7 @@ class CanHoIntegrationTest {
                 "Căn hộ 2003 chung cư kiểm thử, quận Cầu Giấy, Hà Nội", ViTri.TRUNG_TAM, Huong.NAM,
                 new BigDecimal("70"), new BigDecimal("3500000000"), "Sổ hồng riêng", null,
                 List.of(new HinhAnhBdsDto("https://res.cloudinary.com/demo/image/upload/sample.jpg", 1)),
-                null, null);
+                null, null, null);
 
         BatDongSanResponse response = batDongSanDangTinService.createBatDongSan(principal, request);
         entityManager.flush();

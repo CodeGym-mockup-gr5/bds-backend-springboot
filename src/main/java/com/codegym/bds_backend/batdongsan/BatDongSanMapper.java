@@ -3,6 +3,7 @@ package com.codegym.bds_backend.batdongsan;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanDetailResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanListItemResponse;
 import com.codegym.bds_backend.batdongsan.dto.ChuSoHuuResponse;
+import com.codegym.bds_backend.batdongsan.dto.DuAnTomTatResponse;
 import com.codegym.bds_backend.batdongsan.dto.HinhAnhResponse;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import org.springframework.stereotype.Component;
@@ -51,7 +52,9 @@ public class BatDongSanMapper {
                 bds.getHinhAnh().stream().map(this::toHinhAnhResponse).toList(),
                 hienChuSoHuu ? toChuSoHuuResponse(bds.getKhachHang(), hienMaKh, hienSoDienThoai) : null,
                 bds.getViDo(),
-                bds.getKinhDo());
+                bds.getKinhDo(),
+                bds.getDuAn() == null ? null
+                        : new DuAnTomTatResponse(bds.getDuAn().getId(), bds.getDuAn().getTen()));
     }
 
     private HinhAnhResponse toHinhAnhResponse(HinhAnhBds hinhAnh) {

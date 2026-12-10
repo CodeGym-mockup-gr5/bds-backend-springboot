@@ -2,6 +2,7 @@ package com.codegym.bds_backend.batdongsan;
 
 import com.codegym.bds_backend.auth.TaiKhoan;
 import com.codegym.bds_backend.auth.TaiKhoanRepository;
+import com.codegym.bds_backend.batdongsan.dto.BatDongSanDetailResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLyItemResponse;
 import com.codegym.bds_backend.batdongsan.dto.BatDongSanQuanLySearchRequest;
 import com.codegym.bds_backend.common.exception.BadRequestException;
@@ -9,6 +10,8 @@ import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.MaHienThi;
+import com.codegym.bds_backend.duan.DuAn;
+import com.codegym.bds_backend.duan.DuAnRepository;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import java.math.BigDecimal;
@@ -37,6 +40,7 @@ public class BatDongSanQuanLyService {
     static final String MSG_DANG_CO_GIAO_DICH = "Không thể xóa bất động sản đang có giao dịch xử lý";
     static final String MSG_DA_CO_LICH_SU_GIAO_DICH = "Không thể xóa bất động sản đã có lịch sử giao dịch";
     static final String MSG_SAP_XEP = "Tiêu chí sắp xếp không hợp lệ";
+    static final String MSG_DU_AN_KHONG_HOP_LE = "Dự án không tồn tại hoặc đã bị xóa";
     static final String MSG_KHOANG_DIEN_TICH = BatDongSanService.MSG_KHOANG_DIEN_TICH;
     static final String MSG_KHOANG_GIA = BatDongSanService.MSG_KHOANG_GIA;
 
@@ -48,6 +52,8 @@ public class BatDongSanQuanLyService {
     private final BatDongSanRepository batDongSanRepository;
     private final TaiKhoanRepository taiKhoanRepository;
     private final BatDongSanProperties batDongSanProperties;
+    private final DuAnRepository duAnRepository;
+    private final BatDongSanMapper batDongSanMapper;
 
     public PageResponse<BatDongSanQuanLyItemResponse> findDanhSachBatDongSanQuanLy(
             Long taiKhoanId, BatDongSanQuanLySearchRequest request) {
@@ -90,6 +96,19 @@ public class BatDongSanQuanLyService {
         }
         log.info("Tài khoản Admin id={} xóa mềm bất động sản id={} (mã={})",
                 taiKhoanId, id, resolveMaBds(bds));
+    }
+
+    @Transactional
+    public BatDongSanDetailResponse updateDuAnCuaBatDongSan(Long taiKhoanId, Long id, Long duAnId) {
+        kiemTraTaiKhoanAdminConHieuLuc(taiKhoanId);
+        BatDongSan bds = batDongSanRepository.findWithChiTietById(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        DuAn duAn = duAnId == null ? null : duAnRepository.findById(duAnId)
+                .orElseThrow(() -> BadRequestException.fieldError("duAnId", MSG_DU_AN_KHONG_HOP_LE));
+        bds.setDuAn(duAn);
+        log.info("Tài khoản Admin id={} cập nhật dự án của bất động sản id={} thành dự án id={}",
+                taiKhoanId, id, duAnId);
+        return batDongSanMapper.toDetailResponse(bds, true, true, true);
     }
 
     private TaiKhoan kiemTraTaiKhoanNoiBoConHieuLuc(Long taiKhoanId) {

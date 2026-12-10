@@ -25,5 +25,6 @@ public record BatDongSanDetailResponse(
         List<HinhAnhResponse> hinhAnh,
         ChuSoHuuResponse chuSoHuu,
         BigDecimal viDo,
-        BigDecimal kinhDo) {
+        BigDecimal kinhDo,
+        DuAnTomTatResponse duAn) {
 }

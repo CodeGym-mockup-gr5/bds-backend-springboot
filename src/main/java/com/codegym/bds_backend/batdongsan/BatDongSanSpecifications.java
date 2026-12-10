@@ -40,6 +40,13 @@ public final class BatDongSanSpecifications {
         };
     }
 
+    public static Specification<BatDongSan> filterBatDongSanCoSanTheoDuAn(Long duAnId) {
+        return (root, query, cb) -> cb.and(
+                cb.equal(root.get("duAn").get("id"), duAnId),
+                cb.equal(root.get("tinhTrang"), TinhTrangBds.CO_SAN),
+                cb.isNull(root.get("khachHang").get("deletedAt")));
+    }
+
     public static Specification<BatDongSan> filterBatDongSanQuanLy(BatDongSanQuanLySearchRequest request) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();

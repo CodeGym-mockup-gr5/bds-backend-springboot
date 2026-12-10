@@ -63,6 +63,20 @@ public class BatDongSanService {
                 laNoiBo)));
     }
 
+    public PageResponse<BatDongSanListItemResponse> searchBatDongSanTheoDuAn(Long duAnId, int page, int size) {
+        boolean laNoiBo = currentUser.isAdminOrNhanVien();
+        Long khachHangDangNhapId = currentUser.findKhachHangId().orElse(null);
+        Page<BatDongSan> ketQua = batDongSanRepository.findAll(
+                BatDongSanSpecifications.filterBatDongSanCoSanTheoDuAn(duAnId),
+                PageRequest.of(page, size, buildSort(null)));
+        Map<Long, String> anhDaiDien = findAnhDaiDien(ketQua.getContent());
+        return PageResponse.of(ketQua.map(bds -> batDongSanMapper.toListItemResponse(
+                bds,
+                anhDaiDien.get(bds.getId()),
+                canViewChuSoHuu(bds, laNoiBo, khachHangDangNhapId),
+                laNoiBo)));
+    }
+
     public BatDongSanDetailResponse getChiTietBatDongSan(Long id) {
         boolean laNoiBo = currentUser.isAdminOrNhanVien();
         Long khachHangDangNhapId = currentUser.findKhachHangId().orElse(null);

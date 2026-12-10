@@ -29,7 +29,7 @@ public interface BatDongSanRepository
 
     Page<BatDongSan> findAllByOrderByNgayDangDescIdDesc(Pageable pageable);
 
-    @EntityGraph(attributePaths = {"khachHang", "hinhAnh"})
+    @EntityGraph(attributePaths = {"khachHang", "hinhAnh", "duAn"})
     Optional<BatDongSan> findWithChiTietById(Long id);
 
     boolean existsByKhachHangIdAndTinhTrang(Long khachHangId, TinhTrangBds tinhTrang);
