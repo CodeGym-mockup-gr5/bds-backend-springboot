@@ -22,6 +22,8 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     private static final String BEARER_PREFIX = "Bearer ";
     static final String MSG_CHUA_DANG_NHAP = "Vui lòng đăng nhập";
     static final String MSG_TAI_KHOAN_KHONG_HOP_LE = JwtAuthenticationFilter.MSG_TAI_KHOAN_KHONG_HOP_LE;
+    static final String MSG_KENH_KHONG_DUOC_PHEP = "Không được phép đăng ký kênh này";
+    private static final String USER_DESTINATION_PREFIX = "/user/";
 
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
@@ -30,7 +32,14 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-        if (accessor == null || !StompCommand.CONNECT.equals(accessor.getCommand())) {
+        if (accessor == null) {
+            return message;
+        }
+        if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+            checkDestinationSubscribe(accessor.getDestination());
+            return message;
+        }
+        if (!StompCommand.CONNECT.equals(accessor.getCommand())) {
             return message;
         }
         JwtPrincipal principal = parsePrincipal(accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION))
@@ -43,6 +52,13 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         var authorities = principal.roles().stream().map(SimpleGrantedAuthority::new).toList();
         accessor.setUser(new UsernamePasswordAuthenticationToken(String.valueOf(taiKhoanId), null, authorities));
         return message;
+    }
+
+    private void checkDestinationSubscribe(String destination) {
+        if (destination == null || !destination.startsWith(USER_DESTINATION_PREFIX)) {
+            log.warn("Từ chối đăng ký kênh WebSocket không được phép: {}", destination);
+            throw new MessageDeliveryException(MSG_KENH_KHONG_DUOC_PHEP);
+        }
     }
 
     private Optional<JwtPrincipal> parsePrincipal(String header) {
