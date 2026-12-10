@@ -11,5 +11,6 @@ RUN groupadd --system spring && useradd --system --gid spring --no-create-home s
 WORKDIR /app
 COPY --from=build --chown=spring:spring /app/target/*.jar app.jar
 USER spring
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
