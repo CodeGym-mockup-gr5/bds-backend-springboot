@@ -11,7 +11,6 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     volumes:
       - bds-mysql-data:/var/lib/mysql
-      - ../database/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
