@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
@@ -117,11 +119,9 @@ class StompAuthChannelInterceptorTest {
     }
 
     @Test
-    @DisplayName("Lệnh khác CONNECT: Cho qua, không kiểm tra token")
-    void shouldPassThroughKhiKhongPhaiConnect() {
-        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
-        accessor.setDestination("/user/queue/thong-bao");
-        Message<byte[]> message = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    @DisplayName("SUBSCRIBE /user/queue/thong-bao: Cho qua, không kiểm tra token")
+    void shouldAcceptSubscribeKenhCaNhan() {
+        Message<byte[]> message = subscribeMessage("/user/queue/thong-bao");
 
         Message<?> result = interceptor.preSend(message, channel);
 
@@ -130,10 +130,46 @@ class StompAuthChannelInterceptorTest {
         verifyNoInteractions(jwtService, tokenBlacklistService, taiKhoanHopLeChecker);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/queue/thong-bao", "/topic/thong-bao", "/user", "/app/user/queue/thong-bao"})
+    @DisplayName("SUBSCRIBE kênh không bắt đầu bằng /user/: Từ chối")
+    void shouldRejectSubscribeKenhKhongPhaiCaNhan(String destination) {
+        MessageDeliveryException ex = assertThrows(MessageDeliveryException.class,
+                () -> interceptor.preSend(subscribeMessage(destination), channel));
+
+        assertEquals(StompAuthChannelInterceptor.MSG_KENH_KHONG_DUOC_PHEP, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("SUBSCRIBE không có destination: Từ chối")
+    void shouldRejectSubscribeKhongCoDestination() {
+        assertThrows(MessageDeliveryException.class,
+                () -> interceptor.preSend(subscribeMessage(null), channel));
+    }
+
+    @Test
+    @DisplayName("Lệnh khác CONNECT và SUBSCRIBE: Cho qua, không kiểm tra")
+    void shouldPassThroughLenhKhac() {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setDestination("/app/bat-ky");
+        Message<byte[]> message = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+
+        assertSame(message, interceptor.preSend(message, channel));
+        verifyNoInteractions(jwtService, tokenBlacklistService, taiKhoanHopLeChecker);
+    }
+
     private void stubValidToken() {
         when(tokenBlacklistService.isRevoked(TOKEN)).thenReturn(false);
         when(jwtService.parse(TOKEN)).thenReturn(
                 Optional.of(new JwtPrincipal(TAI_KHOAN_ID, "khach", List.of("ROLE_KHACH_HANG"))));
+    }
+
+    private static Message<byte[]> subscribeMessage(String destination) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        if (destination != null) {
+            accessor.setDestination(destination);
+        }
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
     }
 
     private static Message<byte[]> connectMessage(String authorization) {
