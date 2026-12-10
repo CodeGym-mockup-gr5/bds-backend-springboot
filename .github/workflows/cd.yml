@@ -1,7 +1,9 @@
 name: CD Backend
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI Backend"]
+    types: [completed]
     branches: [develop]
   workflow_dispatch:
 
@@ -15,12 +17,17 @@ permissions:
 jobs:
   docker-image:
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: docker/setup-buildx-action@v3
 
@@ -33,6 +40,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
+          context: git
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=develop

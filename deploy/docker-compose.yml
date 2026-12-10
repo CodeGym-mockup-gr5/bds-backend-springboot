@@ -3,8 +3,10 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Cần đặt DB_PASSWORD trong file .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Cần đặt DB_ROOT_PASSWORD trong file .env}
       MYSQL_DATABASE: bds_broker
+      MYSQL_USER: bds_app
+      MYSQL_PASSWORD: ${DB_APP_PASSWORD:?Cần đặt DB_APP_PASSWORD trong file .env}
       TZ: Asia/Ho_Chi_Minh
     command:
       - --character-set-server=utf8mb4
@@ -27,8 +29,9 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: bds_broker
-      DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD:?Cần đặt DB_PASSWORD trong file .env}
+      DB_USERNAME: bds_app
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Cần đặt DB_APP_PASSWORD trong file .env}
+      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-classpath:db/migration,classpath:db/dev-data}
       JWT_SECRET: ${JWT_SECRET:?Cần đặt JWT_SECRET trong file .env, tối thiểu 32 ký tự}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
