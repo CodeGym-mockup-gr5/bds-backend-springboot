@@ -36,12 +36,12 @@ Sau khi thấy dòng `Started BdsBackendApplication`, mở Swagger tại http://
 
 ## Cơ sở dữ liệu
 
-- Thư mục `database/` có `docker-compose.yml` và hai script chạy tự động khi tạo container lần đầu:
-  - `init/01_V1__init_schema.sql`: cấu trúc bảng, **nguồn sự thật duy nhất của schema**.
-  - `init/02_V2__sample_data.sql`: dữ liệu mẫu cho môi trường phát triển.
+- Thư mục `database/` chỉ có `docker-compose.yml` dựng MySQL trống. Backend dùng Flyway tự tạo bảng khi khởi động:
+  - `src/main/resources/db/migration/`: schema, bắt đầu từ `V1__init_schema.sql`, **nguồn sự thật duy nhất của schema**.
+  - `src/main/resources/db/dev-data/`: dữ liệu mẫu/demo (`V1_1`...`V1_4`), mặc định được nạp. Tắt bằng `FLYWAY_LOCATIONS=classpath:db/migration`.
 - Kết nối mặc định: `localhost:3307`, database `bds_broker`, user `root`, mật khẩu `root`.
 - Hibernate chạy `ddl-auto=validate`: entity phải khớp V1. Cấm dùng `update` hoặc `create`.
-- Khi V1 hoặc V2 thay đổi (hoặc có người sửa), mọi người tạo lại database:
+- Không sửa migration đã chạy; đổi schema thì thêm file mới `V2__...`. Muốn làm sạch database:
 
 ```bash
 cd database

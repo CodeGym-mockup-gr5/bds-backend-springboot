@@ -11,11 +11,14 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate   # Schema do database/init/01_V1__init_schema.sql quyết định, cấm update/create
+      ddl-auto: validate   # Schema do Flyway quản lý (db/migration), cấm update/create
     properties:
       hibernate:
         jdbc:
           time_zone: Asia/Ho_Chi_Minh
+  # db/dev-data chứa dữ liệu mẫu/demo. Môi trường không cần dữ liệu mẫu đặt FLYWAY_LOCATIONS=classpath:db/migration
+  flyway:
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/dev-data}
   servlet:
     multipart:
       max-file-size: 10MB

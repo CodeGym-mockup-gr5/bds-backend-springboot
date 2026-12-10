@@ -53,13 +53,6 @@ jobs:
           echo "MySQL không sẵn sàng sau 60 giây"
           exit 1
 
-      - name: Nạp schema và dữ liệu mẫu
-        run: |
-          for f in database/init/*.sql; do
-            echo "Nạp $f"
-            mysql -h127.0.0.1 -P3307 -uroot -proot --default-character-set=utf8mb4 bds_broker < "$f"
-          done
-
       - name: Build và chạy test
         run: ./mvnw -B clean verify
 
