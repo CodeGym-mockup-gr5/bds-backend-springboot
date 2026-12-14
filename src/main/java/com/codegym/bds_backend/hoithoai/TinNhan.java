@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.Generated;
 
 @Entity
 @Table(name = "tin_nhan")
@@ -40,7 +39,6 @@ public class TinNhan {
     @Column(name = "noi_dung", nullable = false, length = 1000)
     private String noiDung;
 
-    @Generated
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 }

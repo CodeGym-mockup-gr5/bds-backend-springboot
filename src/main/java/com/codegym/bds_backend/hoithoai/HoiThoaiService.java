@@ -14,6 +14,8 @@ import com.codegym.bds_backend.hoithoai.dto.HoiThoaiResponse;
 import com.codegym.bds_backend.hoithoai.dto.TaoHoiThoaiRequest;
 import com.codegym.bds_backend.hoithoai.dto.TinNhanResponse;
 import com.codegym.bds_backend.thongbao.dto.SoChuaDocResponse;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -33,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class HoiThoaiService {
+    private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private final HoiThoaiRepository hoiThoaiRepository;
     private final TinNhanRepository tinNhanRepository;
     private final TaiKhoanRepository taiKhoanRepository;
@@ -94,6 +98,7 @@ public class HoiThoaiService {
         tinNhan.setNguoiGui(nguoiGoi.taiKhoan());
         tinNhan.setLaNoiBo(nguoiGoi.noiBo());
         tinNhan.setNoiDung(request.noiDung().trim());
+        tinNhan.setCreatedAt(LocalDateTime.now(MUI_GIO_VN));
         TinNhan saved = tinNhanRepository.saveAndFlush(tinNhan);
 
         hoiThoai.setTinNhanCuoi(saved.getNoiDung());
