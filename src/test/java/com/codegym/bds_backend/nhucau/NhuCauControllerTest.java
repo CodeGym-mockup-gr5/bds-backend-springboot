@@ -114,8 +114,17 @@ class NhuCauControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenWhenNhanVienApproves() throws Exception {
+    void shouldApproveNhuCauWhenNhanVienRequests() throws Exception {
+        when(nhuCauService.approveNhuCau(501L, 1L)).thenReturn(nhuCauResponse(TrangThaiNhuCau.DA_DUYET, null));
+
         mockMvc.perform(put(URL_DUYET, 501L).with(user("ROLE_NHAN_VIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trangThai", is("DA_DUYET")));
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenKhachHangApproves() throws Exception {
+        mockMvc.perform(put(URL_DUYET, 501L).with(user("ROLE_KHACH_HANG")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success", is(false)));
 
@@ -166,8 +175,20 @@ class NhuCauControllerTest {
     }
 
     @Test
-    void shouldReturnForbiddenWhenNhanVienRejects() throws Exception {
+    void shouldRejectNhuCauWhenNhanVienRequests() throws Exception {
+        when(nhuCauService.rejectNhuCau(501L, "Lý do", 1L))
+                .thenReturn(nhuCauResponse(TrangThaiNhuCau.TU_CHOI, "Lý do"));
+
         mockMvc.perform(put(URL_TU_CHOI, 501L).with(user("ROLE_NHAN_VIEN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lyDo\":\"Lý do\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trangThai", is("TU_CHOI")));
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenKhachHangRejects() throws Exception {
+        mockMvc.perform(put(URL_TU_CHOI, 501L).with(user("ROLE_KHACH_HANG"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lyDo\":\"Lý do\"}"))
                 .andExpect(status().isForbidden());

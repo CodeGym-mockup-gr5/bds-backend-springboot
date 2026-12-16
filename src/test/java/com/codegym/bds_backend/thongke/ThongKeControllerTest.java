@@ -23,6 +23,7 @@ import com.codegym.bds_backend.thongke.dto.GiaoDichThongKeItemResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeThangItemResponse;
+import com.codegym.bds_backend.thongke.dto.TongKyResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,7 +83,10 @@ class ThongKeControllerTest {
                 new BigDecimal("2400000000"),
                 new BigDecimal("36000000"),
                 new BigDecimal("2400000000"),
-                new BigDecimal("36000000"));
+                new BigDecimal("36000000"),
+                new TongKyResponse(0L, BigDecimal.ZERO),
+                null,
+                null);
         when(thongKeService.getThongKe(1L, 2026, null, 0, 10)).thenReturn(response);
 
         mockMvc.perform(get(URL_THONG_KE)
@@ -202,6 +206,19 @@ class ThongKeControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success", is(false)))
                 .andExpect(jsonPath("$.errors[0].field", is("nam")));
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenNhanVienOrKhachHangGoiThongKeMoi() throws Exception {
+        for (String url : List.of("/api/v1/thong-ke/so-sanh-nam", "/api/v1/thong-ke/nhan-vien")) {
+            for (String vaiTro : List.of("ROLE_NHAN_VIEN", "ROLE_KHACH_HANG")) {
+                mockMvc.perform(get(url).with(user(vaiTro)))
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.success", is(false)));
+            }
+        }
+        verify(thongKeService, never()).compareNam(any(), any(), any());
+        verify(thongKeService, never()).getThongKeNhanVien(any(), any(), any());
     }
 
     private static RequestPostProcessor user(String... roles) {

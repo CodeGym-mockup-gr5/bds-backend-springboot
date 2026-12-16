@@ -70,7 +70,9 @@ public class NhuCauKhachHangController {
     @PostMapping("/me/nhu-cau")
     @PreAuthorize("hasRole('KHACH_HANG')")
     @Operation(summary = "Khách hàng thêm nhu cầu cho chính mình",
-            description = "Nhu cầu mới ở trạng thái CHO_DUYET, chờ Admin duyệt. Mã NC sinh tự động.")
+            description = "Nhu cầu mới ở trạng thái DA_DUYET, hiển thị ngay và được hậu kiểm. Mã NC sinh tự động. "
+                    + "Trả 400 nếu đã có 5 nhu cầu đang hoạt động, đã tạo 3 nhu cầu trong ngày "
+                    + "(tính cả nhu cầu đã xóa) hoặc trùng hệt một nhu cầu chưa bị từ chối.")
     public ResponseEntity<ApiResponse<NhuCauKhachHangResponse>> createNhuCauCuaToi(
             @Valid @RequestBody NhuCauRequest request,
             @AuthenticationPrincipal JwtPrincipal principal) {
@@ -94,8 +96,9 @@ public class NhuCauKhachHangController {
     @PutMapping("/me/nhu-cau/{nhuCauId}")
     @PreAuthorize("hasRole('KHACH_HANG')")
     @Operation(summary = "Khách hàng sửa và gửi lại nhu cầu bị từ chối",
-            description = "Chỉ sửa được nhu cầu TU_CHOI của chính mình. Sau khi gửi lại, nhu cầu về CHO_DUYET và "
-                    + "xóa lý do từ chối. Trả 404 nếu không tìm thấy, 403 nếu là nhu cầu của khách khác, "
+            description = "Chỉ sửa được nhu cầu TU_CHOI của chính mình. Sau khi gửi lại, nhu cầu chuyển DA_DUYET và "
+                    + "xóa lý do từ chối. Trả 400 nếu trùng hệt nhu cầu khác chưa bị từ chối, "
+                    + "404 nếu không tìm thấy, 403 nếu là nhu cầu của khách khác, "
                     + "409 nếu nhu cầu không ở trạng thái bị từ chối.")
     public ApiResponse<NhuCauKhachHangResponse> resubmitNhuCau(
             @PathVariable Long nhuCauId,

@@ -67,7 +67,7 @@ class NhuCauKhachHangControllerTest {
     @Test
     void shouldCreateNhuCauCuaToiWhenKhachHangRequests() throws Exception {
         when(nhuCauKhachHangService.createNhuCauCuaToi(eq(1L), any(NhuCauRequest.class)))
-                .thenReturn(nhuCauResponse(TrangThaiNhuCau.CHO_DUYET));
+                .thenReturn(nhuCauResponse(TrangThaiNhuCau.DA_DUYET));
 
         mockMvc.perform(post(URL_CUA_TOI).with(user("ROLE_KHACH_HANG"))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY_HOP_LE))
@@ -75,7 +75,7 @@ class NhuCauKhachHangControllerTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.message", is("Thêm nhu cầu thành công")))
                 .andExpect(jsonPath("$.data.maNc", is("NC042")))
-                .andExpect(jsonPath("$.data.trangThai", is("CHO_DUYET")));
+                .andExpect(jsonPath("$.data.trangThai", is("DA_DUYET")));
     }
 
     @Test
@@ -111,13 +111,13 @@ class NhuCauKhachHangControllerTest {
     @Test
     void shouldResubmitNhuCauWhenKhachHangRequests() throws Exception {
         when(nhuCauKhachHangService.resubmitNhuCau(eq(1L), eq(42L), any(NhuCauRequest.class)))
-                .thenReturn(nhuCauResponse(TrangThaiNhuCau.CHO_DUYET));
+                .thenReturn(nhuCauResponse(TrangThaiNhuCau.DA_DUYET));
 
         mockMvc.perform(put(URL_GUI_LAI, 42L).with(user("ROLE_KHACH_HANG"))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY_HOP_LE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Gửi lại nhu cầu thành công")))
-                .andExpect(jsonPath("$.data.trangThai", is("CHO_DUYET")));
+                .andExpect(jsonPath("$.data.trangThai", is("DA_DUYET")));
     }
 
     @Test

@@ -1,0 +1,1 @@
+ALTER TABLE nhu_cau ADD COLUMN created_at DATETIME NULL;

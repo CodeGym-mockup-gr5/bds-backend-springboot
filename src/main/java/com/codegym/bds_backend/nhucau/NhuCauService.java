@@ -26,6 +26,7 @@ public class NhuCauService {
     private static final int SIZE_TOI_DA = 50;
     private static final String MSG_KHONG_TIM_THAY = "Không tìm thấy nhu cầu";
     private static final String MSG_KHONG_CHO_DUYET = "Nhu cầu không ở trạng thái chờ duyệt";
+    private static final String MSG_DA_TU_CHOI = "Nhu cầu đã bị từ chối";
 
     private final NhuCauRepository nhuCauRepository;
     private final TaiKhoanRepository taiKhoanRepository;
@@ -52,20 +53,24 @@ public class NhuCauService {
     }
 
     @Transactional
-    public NhuCauResponse approveNhuCau(Long id, Long adminId) {
+    public NhuCauResponse approveNhuCau(Long id, Long nguoiXuLyId) {
         NhuCau nhuCau = findNhuCauChoDuyet(id);
         nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
         nhuCau.setLyDoTuChoi(null);
-        log.info("Admin tài khoản id={} duyệt nhu cầu {}", adminId, nhuCau.getMaNc());
+        log.info("Tài khoản id={} duyệt nhu cầu {}", nguoiXuLyId, nhuCau.getMaNc());
         return NhuCauResponse.fromEntity(nhuCau);
     }
 
     @Transactional
-    public NhuCauResponse rejectNhuCau(Long id, String lyDo, Long adminId) {
-        NhuCau nhuCau = findNhuCauChoDuyet(id);
+    public NhuCauResponse rejectNhuCau(Long id, String lyDo, Long nguoiXuLyId) {
+        NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(id)
+                .orElseThrow(() -> new NotFoundException(MSG_KHONG_TIM_THAY));
+        if (nhuCau.getTrangThai() == TrangThaiNhuCau.TU_CHOI) {
+            throw new BusinessException(MSG_DA_TU_CHOI);
+        }
         nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
         nhuCau.setLyDoTuChoi(lyDo.trim());
-        log.info("Admin tài khoản id={} từ chối nhu cầu {}", adminId, nhuCau.getMaNc());
+        log.info("Tài khoản id={} từ chối nhu cầu {}", nguoiXuLyId, nhuCau.getMaNc());
         return NhuCauResponse.fromEntity(nhuCau);
     }
 

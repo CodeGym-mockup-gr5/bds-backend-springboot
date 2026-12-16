@@ -2,6 +2,7 @@ package com.codegym.bds_backend.nhucau;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,17 @@ public interface NhuCauRepository extends JpaRepository<NhuCau, Long>, JpaSpecif
     List<SoLuongTheoTrangThai> countNhuCauGroupByTrangThai();
 
     long countByKhachHangId(Long khachHangId);
+
+    long countByKhachHangIdAndTrangThaiIn(Long khachHangId, Collection<TrangThaiNhuCau> trangThais);
+
+    List<NhuCau> findByKhachHangIdAndTrangThaiNot(Long khachHangId, TrangThaiNhuCau trangThai);
+
+    @Query(value = "SELECT COUNT(*) FROM nhu_cau WHERE khach_hang_id = :khachHangId "
+            + "AND created_at >= :tuThoiDiem AND created_at < :denThoiDiem", nativeQuery = true)
+    long countNhuCauDaTaoKeCaDaXoa(
+            @Param("khachHangId") Long khachHangId,
+            @Param("tuThoiDiem") LocalDateTime tuThoiDiem,
+            @Param("denThoiDiem") LocalDateTime denThoiDiem);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE NhuCau n SET n.deletedAt = :deletedAt "

@@ -11,6 +11,12 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauRequest;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -30,6 +36,11 @@ public class NhuCauKhachHangService {
     private static final int SIZE_TOI_DA = 50;
     private static final String MSG_CHI_DANH_CHO_KHACH = "Chức năng này chỉ dành cho khách hàng";
     private static final String MSG_CHI_DANH_CHO_NHAN_VIEN = "Chức năng này chỉ dành cho nhân viên";
+    private static final ZoneId MUI_GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int SO_NHU_CAU_HOAT_DONG_TOI_DA = 5;
+    private static final int SO_LAN_TAO_MOI_NGAY_TOI_DA = 3;
+    private static final List<TrangThaiNhuCau> TRANG_THAI_HOAT_DONG =
+            List.of(TrangThaiNhuCau.CHO_DUYET, TrangThaiNhuCau.DA_DUYET);
 
     private final NhuCauRepository nhuCauRepository;
     private final KhachHangRepository khachHangRepository;
@@ -55,8 +66,11 @@ public class NhuCauKhachHangService {
     @Transactional
     public NhuCauKhachHangResponse createNhuCauCuaToi(Long taiKhoanId, NhuCauRequest request) {
         KhachHang khachHang = findKhachHangCuaTaiKhoan(taiKhoanId);
-        NhuCau nhuCau = saveNhuCauMoi(khachHang, request, TrangThaiNhuCau.CHO_DUYET);
-        log.info("Tài khoản id={} tạo nhu cầu {} chờ duyệt", taiKhoanId, nhuCau.getMaNc());
+        lockKhachHang(khachHang);
+        kiemTraGioiHanTaoMoi(khachHang.getId());
+        kiemTraTrungNhuCau(khachHang.getId(), request, null);
+        NhuCau nhuCau = saveNhuCauMoi(khachHang, request, TrangThaiNhuCau.DA_DUYET);
+        log.info("Tài khoản id={} tạo nhu cầu {} và hiển thị ngay", taiKhoanId, nhuCau.getMaNc());
         return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
     }
 
@@ -78,6 +92,7 @@ public class NhuCauKhachHangService {
     @Transactional
     public NhuCauKhachHangResponse resubmitNhuCau(Long taiKhoanId, Long nhuCauId, NhuCauRequest request) {
         KhachHang khachHang = findKhachHangCuaTaiKhoan(taiKhoanId);
+        lockKhachHang(khachHang);
         NhuCau nhuCau = nhuCauRepository.findForUpdateWithKhachHangById(nhuCauId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy nhu cầu"));
         if (!nhuCau.getKhachHang().getId().equals(khachHang.getId())) {
@@ -86,8 +101,9 @@ public class NhuCauKhachHangService {
         if (nhuCau.getTrangThai() != TrangThaiNhuCau.TU_CHOI) {
             throw new BusinessException("Chỉ sửa được nhu cầu bị từ chối");
         }
+        kiemTraTrungNhuCau(khachHang.getId(), request, nhuCau.getId());
         ganThongTin(nhuCau, request);
-        nhuCau.setTrangThai(TrangThaiNhuCau.CHO_DUYET);
+        nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
         nhuCau.setLyDoTuChoi(null);
         log.info("Tài khoản id={} sửa và gửi lại nhu cầu {}", taiKhoanId, nhuCau.getMaNc());
         return NhuCauKhachHangResponse.fromEntity(nhuCau, khachHang);
@@ -113,6 +129,47 @@ public class NhuCauKhachHangService {
         return khachHang;
     }
 
+    private void lockKhachHang(KhachHang khachHang) {
+        khachHangRepository.findForUpdateById(khachHang.getId())
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+    }
+
+    private void kiemTraGioiHanTaoMoi(Long khachHangId) {
+        long soDangHoatDong = nhuCauRepository.countByKhachHangIdAndTrangThaiIn(khachHangId, TRANG_THAI_HOAT_DONG);
+        if (soDangHoatDong >= SO_NHU_CAU_HOAT_DONG_TOI_DA) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "Bạn đã có 5 nhu cầu đang hoạt động. Vui lòng xóa bớt trước khi thêm mới");
+        }
+        LocalDateTime dauNgay = LocalDate.now(MUI_GIO_VN).atStartOfDay();
+        long soLanTaoHomNay = nhuCauRepository.countNhuCauDaTaoKeCaDaXoa(khachHangId, dauNgay, dauNgay.plusDays(1));
+        if (soLanTaoHomNay >= SO_LAN_TAO_MOI_NGAY_TOI_DA) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bạn chỉ được tạo tối đa 3 nhu cầu mỗi ngày");
+        }
+    }
+
+    private void kiemTraTrungNhuCau(Long khachHangId, NhuCauRequest request, Long nhuCauBoQuaId) {
+        boolean trung = nhuCauRepository.findByKhachHangIdAndTrangThaiNot(khachHangId, TrangThaiNhuCau.TU_CHOI)
+                .stream()
+                .filter(nhuCau -> !nhuCau.getId().equals(nhuCauBoQuaId))
+                .anyMatch(nhuCau -> giongHet(nhuCau, request));
+        if (trung) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bạn đã có nhu cầu giống hệt");
+        }
+    }
+
+    private static boolean giongHet(NhuCau nhuCau, NhuCauRequest request) {
+        return nhuCau.getLoaiBds() == request.loaiBds()
+                && nhuCau.getViTri() == request.viTri()
+                && bangNhau(nhuCau.getDienTichMin(), request.dienTichMin())
+                && bangNhau(nhuCau.getDienTichMax(), request.dienTichMax())
+                && Objects.equals(nhuCau.getGiaMin(), request.giaMin())
+                && Objects.equals(nhuCau.getGiaMax(), request.giaMax());
+    }
+
+    private static boolean bangNhau(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
     private NhuCau saveNhuCauMoi(KhachHang khachHang, NhuCauRequest request, TrangThaiNhuCau trangThai) {
         if (!khachHang.isLaKhMua()) {
             khachHang.setLaKhMua(true);
@@ -121,6 +178,7 @@ public class NhuCauKhachHangService {
         nhuCau.setKhachHang(khachHang);
         ganThongTin(nhuCau, request);
         nhuCau.setTrangThai(trangThai);
+        nhuCau.setCreatedAt(LocalDateTime.now(MUI_GIO_VN));
         nhuCau = nhuCauRepository.saveAndFlush(nhuCau);
         nhuCau.setMaNc(MaHienThi.format(MaHienThi.NHU_CAU, nhuCau.getId()));
         return nhuCau;

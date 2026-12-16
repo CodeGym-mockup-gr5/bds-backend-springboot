@@ -17,6 +17,7 @@ import com.codegym.bds_backend.nhucau.dto.NhuCauKhachHangResponse;
 import com.codegym.bds_backend.nhucau.dto.NhuCauRequest;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,6 +66,11 @@ class CanHoIntegrationTest {
     void shouldLuuNhuCauCanHoWhenKhachMuaTaoNhuCau() {
         NhuCauRequest request = new NhuCauRequest(LoaiBds.CAN_HO, ViTri.NGOAI_O, new BigDecimal("55"),
                 new BigDecimal("75"), 2_500_000_000L, 3_200_000_000L, "Căn hộ 2 phòng ngủ");
+        Long khachHangId = ((Number) entityManager
+                .createNativeQuery("SELECT khach_hang_id FROM tai_khoan WHERE id = :id")
+                .setParameter("id", TAI_KHOAN_KH_MUA_203)
+                .getSingleResult()).longValue();
+        nhuCauRepository.softDeleteByKhachHangId(khachHangId, LocalDateTime.now());
 
         NhuCauKhachHangResponse response = nhuCauKhachHangService.createNhuCauCuaToi(TAI_KHOAN_KH_MUA_203, request);
         entityManager.flush();

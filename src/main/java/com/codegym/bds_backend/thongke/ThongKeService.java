@@ -10,8 +10,13 @@ import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKeItemResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
+import com.codegym.bds_backend.thongke.dto.SoSanhNamResponse;
+import com.codegym.bds_backend.thongke.dto.SoSanhThangItemResponse;
+import com.codegym.bds_backend.thongke.dto.ThongKeNhanVienItemResponse;
+import com.codegym.bds_backend.thongke.dto.ThongKeNhanVienResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeThangItemResponse;
+import com.codegym.bds_backend.thongke.dto.TongKyResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -69,6 +74,7 @@ public class ThongKeService {
 
         List<Integer> danhSachNam = buildDanhSachNam(namHienTai, namChon);
         ThongKeKyProjection tongHop = layTongHopKy(kyThongKe);
+        ThongKeKyProjection tongHopKyTruoc = layTongHopKy(xacDinhKyTruoc(namChon, thang));
         List<ThongKeThangItemResponse> bieuDo = buildBieuDo12Thang(caNam);
         Page<GiaoDichThongKeItemResponse> trangGiaoDich = thongKeRepository
                 .findChiTietGiaoDich(
@@ -95,7 +101,83 @@ public class ThongKeService {
                 tongGiaCaTrang,
                 tongLoiNhuanTrang,
                 tongGiaCaKy,
-                tongLoiNhuanKy);
+                tongLoiNhuanKy,
+                new TongKyResponse(tongHopKyTruoc.soGiaoDichThanhCong(), macDinhKhong(tongHopKyTruoc.tongLoiNhuan())),
+                tinhPhanTram(BigDecimal.valueOf(tongHop.soGiaoDichThanhCong()),
+                        BigDecimal.valueOf(tongHopKyTruoc.soGiaoDichThanhCong())),
+                tinhPhanTram(tongLoiNhuanKy, macDinhKhong(tongHopKyTruoc.tongLoiNhuan())));
+    }
+
+    public SoSanhNamResponse compareNam(Long taiKhoanId, Integer namA, Integer namB) {
+        kiemTraQuyenAdminConHieuLuc(taiKhoanId);
+
+        int namHienTai = LocalDate.now(MUI_GIO_VN).getYear();
+        int namChonA = validateNam(namA, namHienTai);
+        int namChonB = namB == null ? namChonA - 1 : validateNam(namB, namHienTai);
+        if (namChonA == namChonB) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Vui lòng chọn hai năm khác nhau");
+        }
+
+        Map<Integer, ThongKeNamThangProjection> duLieuA = new HashMap<>();
+        Map<Integer, ThongKeNamThangProjection> duLieuB = new HashMap<>();
+        for (ThongKeNamThangProjection dong : thongKeRepository.sumTheoNamThang(
+                TinhTrangGiaoDich.THANH_CONG, List.of(namChonA, namChonB))) {
+            (dong.nam() == namChonA ? duLieuA : duLieuB).put(dong.thang(), dong);
+        }
+
+        List<SoSanhThangItemResponse> theoThang = new ArrayList<>(SO_THANG_TRONG_NAM);
+        long soGiaoDichA = 0;
+        long soGiaoDichB = 0;
+        BigDecimal thuNhapA = BigDecimal.ZERO;
+        BigDecimal thuNhapB = BigDecimal.ZERO;
+        for (int thang = 1; thang <= SO_THANG_TRONG_NAM; thang++) {
+            ThongKeNamThangProjection a = duLieuA.get(thang);
+            ThongKeNamThangProjection b = duLieuB.get(thang);
+            long soA = a == null ? 0 : a.soGiaoDichThanhCong();
+            long soB = b == null ? 0 : b.soGiaoDichThanhCong();
+            BigDecimal tienA = a == null ? BigDecimal.ZERO : macDinhKhong(a.tongThuNhap());
+            BigDecimal tienB = b == null ? BigDecimal.ZERO : macDinhKhong(b.tongThuNhap());
+            theoThang.add(new SoSanhThangItemResponse(thang, soA, soB, tienA, tienB));
+            soGiaoDichA += soA;
+            soGiaoDichB += soB;
+            thuNhapA = thuNhapA.add(tienA);
+            thuNhapB = thuNhapB.add(tienB);
+        }
+
+        log.info("So sánh thống kê năm {} với năm {}", namChonA, namChonB);
+        return new SoSanhNamResponse(
+                namChonA,
+                namChonB,
+                theoThang,
+                new TongKyResponse(soGiaoDichA, thuNhapA),
+                new TongKyResponse(soGiaoDichB, thuNhapB),
+                tinhPhanTram(BigDecimal.valueOf(soGiaoDichA), BigDecimal.valueOf(soGiaoDichB)),
+                tinhPhanTram(thuNhapA, thuNhapB));
+    }
+
+    public ThongKeNhanVienResponse getThongKeNhanVien(Long taiKhoanId, Integer nam, Integer thang) {
+        kiemTraQuyenAdminConHieuLuc(taiKhoanId);
+
+        int namChon = validateNam(nam, LocalDate.now(MUI_GIO_VN).getYear());
+        validateThang(thang);
+        KhoangNgay kyThongKe = xacDinhKhoangNgay(namChon, thang);
+
+        List<ThongKeNhanVienItemResponse> items = thongKeRepository
+                .sumTheoNhanVien(TinhTrangGiaoDich.THANH_CONG.name(), kyThongKe.tuNgay(), kyThongKe.denNgay())
+                .stream()
+                .map(dong -> new ThongKeNhanVienItemResponse(
+                        dong.getNhanVienId(),
+                        dong.getMaNv() != null ? dong.getMaNv()
+                                : MaHienThi.format(MaHienThi.NHAN_VIEN, dong.getNhanVienId()),
+                        dong.getHoTen(),
+                        dong.getSoGiaoDichThanhCong(),
+                        macDinhKhong(dong.getTongGiaTri()),
+                        macDinhKhong(dong.getTongThuNhap())))
+                .toList();
+
+        log.info("Thống kê theo nhân viên năm={} tháng={} số nhân viên={}",
+                namChon, thang == null ? "Cả năm" : thang, items.size());
+        return new ThongKeNhanVienResponse(namChon, thang, items);
     }
 
     public GiaoDichThongKePageResponse getChiTietGiaoDich(
@@ -311,6 +393,21 @@ public class ThongKeService {
         }
         LocalDate dauThang = LocalDate.of(nam, thang, 1);
         return new KhoangNgay(dauThang, dauThang.plusMonths(1));
+    }
+
+    private static KhoangNgay xacDinhKyTruoc(int nam, Integer thang) {
+        if (thang == null) {
+            return xacDinhKhoangNgay(nam - 1, null);
+        }
+        LocalDate dauThangTruoc = LocalDate.of(nam, thang, 1).minusMonths(1);
+        return xacDinhKhoangNgay(dauThangTruoc.getYear(), dauThangTruoc.getMonthValue());
+    }
+
+    static Double tinhPhanTram(BigDecimal hienTai, BigDecimal truoc) {
+        if (truoc.signum() == 0) {
+            return null;
+        }
+        return hienTai.subtract(truoc).multiply(MOT_TRAM).divide(truoc, 1, RoundingMode.HALF_UP).doubleValue();
     }
 
     private static BigDecimal macDinhKhong(BigDecimal giaTri) {
