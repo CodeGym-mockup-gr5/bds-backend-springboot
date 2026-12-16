@@ -58,9 +58,10 @@ public class NhuCauController {
     }
 
     @PutMapping("/{id}/duyet")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Duyệt nhu cầu",
-            description = "Chỉ Admin. Chuyển CHO_DUYET sang DA_DUYET. Trả 404 nếu không tìm thấy, "
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
+    @Operation(summary = "Duyệt nhu cầu chờ duyệt còn tồn đọng",
+            description = "Admin hoặc nhân viên. Nhu cầu mới không còn qua bước duyệt, endpoint này chỉ để xử lý "
+                    + "các nhu cầu CHO_DUYET cũ: chuyển sang DA_DUYET. Trả 404 nếu không tìm thấy, "
                     + "409 nếu nhu cầu không ở trạng thái chờ duyệt.")
     public ApiResponse<NhuCauResponse> approveNhuCau(
             @PathVariable Long id, @AuthenticationPrincipal JwtPrincipal principal) {
@@ -68,10 +69,10 @@ public class NhuCauController {
     }
 
     @PutMapping("/{id}/tu-choi")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Từ chối nhu cầu",
-            description = "Chỉ Admin. Chuyển CHO_DUYET sang TU_CHOI và lưu lý do (tối đa 255 ký tự). "
-                    + "Trả 404 nếu không tìm thấy, 409 nếu nhu cầu không ở trạng thái chờ duyệt.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'NHAN_VIEN')")
+    @Operation(summary = "Từ chối nhu cầu (hậu kiểm)",
+            description = "Admin hoặc nhân viên. Chuyển nhu cầu CHO_DUYET hoặc DA_DUYET sang TU_CHOI và lưu lý do "
+                    + "(tối đa 255 ký tự). Trả 404 nếu không tìm thấy, 409 nếu nhu cầu đã bị từ chối.")
     public ApiResponse<NhuCauResponse> rejectNhuCau(
             @PathVariable Long id,
             @Valid @RequestBody TuChoiNhuCauRequest request,

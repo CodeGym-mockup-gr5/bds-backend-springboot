@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -81,6 +82,7 @@ class NhuCauKhachHangServiceTest {
         nhuCau.setGiaMin(2_500_000_000L);
         nhuCau.setGiaMax(3_500_000_000L);
         nhuCau.setGhiChu("Gần trường học");
+        lenient().when(khachHangRepository.findForUpdateById(any())).thenReturn(Optional.of(khachHang));
     }
 
     private TaiKhoan taiKhoanNhanVien() {
@@ -259,14 +261,14 @@ class NhuCauKhachHangServiceTest {
     }
 
     @Test
-    void shouldCreateNhuCauChoDuyetWhenKhachTaoChoMinh() {
+    void shouldCreateNhuCauDaDuyetWhenKhachTaoChoMinh() {
         when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
         giaLapLuuNhuCau();
 
         NhuCauKhachHangResponse ketQua = nhuCauKhachHangService.createNhuCauCuaToi(2L, nhuCauRequest());
 
         assertEquals("NC042", ketQua.maNc());
-        assertEquals(TrangThaiNhuCau.CHO_DUYET, ketQua.trangThai());
+        assertEquals(TrangThaiNhuCau.DA_DUYET, ketQua.trangThai());
         assertEquals(206L, ketQua.khachHangId());
         assertEquals(new BigDecimal("60.5"), ketQua.dienTichMin());
         assertEquals("Gần chợ", ketQua.ghiChu());
@@ -311,7 +313,7 @@ class NhuCauKhachHangServiceTest {
     }
 
     @Test
-    void shouldResubmitNhuCauTuChoiVeChoDuyet() {
+    void shouldResubmitNhuCauTuChoiVeDaDuyet() {
         nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
         nhuCau.setLyDoTuChoi("Thiếu thông tin");
         when(taiKhoanRepository.findWithChuSoHuuById(2L)).thenReturn(Optional.of(taiKhoanKhachHang(khachHang)));
@@ -319,13 +321,13 @@ class NhuCauKhachHangServiceTest {
 
         NhuCauKhachHangResponse ketQua = nhuCauKhachHangService.resubmitNhuCau(2L, 401L, nhuCauRequest());
 
-        assertEquals(TrangThaiNhuCau.CHO_DUYET, nhuCau.getTrangThai());
+        assertEquals(TrangThaiNhuCau.DA_DUYET, nhuCau.getTrangThai());
         assertNull(nhuCau.getLyDoTuChoi());
         assertEquals(LoaiBds.NHA_O, nhuCau.getLoaiBds());
         assertEquals(ViTri.NGOAI_O, nhuCau.getViTri());
         assertEquals(4_000_000_000L, nhuCau.getGiaMax());
         assertEquals("NC401", ketQua.maNc());
-        assertEquals(TrangThaiNhuCau.CHO_DUYET, ketQua.trangThai());
+        assertEquals(TrangThaiNhuCau.DA_DUYET, ketQua.trangThai());
         assertNull(ketQua.lyDoTuChoi());
     }
 

@@ -22,5 +22,8 @@ public record ThongKeResponse(
         BigDecimal tongGiaCaTrang,
         BigDecimal tongLoiNhuanTrang,
         BigDecimal tongGiaCaKy,
-        BigDecimal tongLoiNhuanKy) {
+        BigDecimal tongLoiNhuanKy,
+        TongKyResponse kyTruoc,
+        Double phanTramSoGiaoDich,
+        Double phanTramThuNhap) {
 }

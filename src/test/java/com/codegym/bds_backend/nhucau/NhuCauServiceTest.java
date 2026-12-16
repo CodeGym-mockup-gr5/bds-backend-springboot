@@ -122,15 +122,27 @@ class NhuCauServiceTest {
     }
 
     @Test
-    void shouldThrowConflictWhenRejectNhuCauDaDuyet() {
+    void shouldRejectNhuCauDaDuyetWhenHauKiem() {
         nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
+        when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
+
+        nhuCauService.rejectNhuCau(501L, " Lý do ", ADMIN_ID);
+
+        assertEquals(TrangThaiNhuCau.TU_CHOI, nhuCau.getTrangThai());
+        assertEquals("Lý do", nhuCau.getLyDoTuChoi());
+    }
+
+    @Test
+    void shouldThrowConflictWhenRejectNhuCauDaTuChoi() {
+        nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
+        nhuCau.setLyDoTuChoi("Cũ");
         when(nhuCauRepository.findForUpdateWithKhachHangById(501L)).thenReturn(Optional.of(nhuCau));
 
         BusinessException loi = assertThrows(BusinessException.class,
                 () -> nhuCauService.rejectNhuCau(501L, "Lý do", ADMIN_ID));
 
         assertEquals(HttpStatus.CONFLICT, loi.getStatus());
-        assertNull(nhuCau.getLyDoTuChoi());
+        assertEquals("Cũ", nhuCau.getLyDoTuChoi());
     }
 
     @Test

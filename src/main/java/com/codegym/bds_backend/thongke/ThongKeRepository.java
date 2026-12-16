@@ -3,6 +3,7 @@ package com.codegym.bds_backend.thongke;
 import com.codegym.bds_backend.giaodich.GiaoDich;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -31,6 +32,33 @@ public interface ThongKeRepository extends JpaRepository<GiaoDich, Long> {
             + "GROUP BY MONTH(g.ngayGd) ORDER BY MONTH(g.ngayGd) ASC")
     List<ThongKeThangProjection> countTheoThangTrongNam(
             @Param("tinhTrang") TinhTrangGiaoDich tinhTrang,
+            @Param("tuNgay") LocalDate tuNgay,
+            @Param("denNgay") LocalDate denNgay);
+
+    @Query("SELECT new com.codegym.bds_backend.thongke.ThongKeNamThangProjection("
+            + "YEAR(g.ngayGd), MONTH(g.ngayGd), COUNT(g), SUM(g.loiNhuan)) "
+            + "FROM GiaoDich g "
+            + "WHERE g.tinhTrang = :tinhTrang AND YEAR(g.ngayGd) IN :danhSachNam "
+            + "GROUP BY YEAR(g.ngayGd), MONTH(g.ngayGd)")
+    List<ThongKeNamThangProjection> sumTheoNamThang(
+            @Param("tinhTrang") TinhTrangGiaoDich tinhTrang,
+            @Param("danhSachNam") Collection<Integer> danhSachNam);
+
+    @Query(
+            value = "SELECT nv.id AS nhanVienId, nv.ma_nv AS maNv, nv.ho_ten AS hoTen, "
+                    + "COUNT(*) AS soGiaoDichThanhCong, SUM(g.so_tien) AS tongGiaTri, "
+                    + "SUM(g.loi_nhuan) AS tongThuNhap "
+                    + "FROM giao_dich g "
+                    + "JOIN nhan_vien nv ON g.nhan_vien_id = nv.id "
+                    + "WHERE g.deleted_at IS NULL "
+                    + "AND g.tinh_trang = :tinhTrang "
+                    + "AND g.ngay_gd >= :tuNgay "
+                    + "AND g.ngay_gd < :denNgay "
+                    + "GROUP BY nv.id, nv.ma_nv, nv.ho_ten "
+                    + "ORDER BY tongThuNhap DESC, soGiaoDichThanhCong DESC, nv.id ASC",
+            nativeQuery = true)
+    List<ThongKeNhanVienProjection> sumTheoNhanVien(
+            @Param("tinhTrang") String tinhTrang,
             @Param("tuNgay") LocalDate tuNgay,
             @Param("denNgay") LocalDate denNgay);
 

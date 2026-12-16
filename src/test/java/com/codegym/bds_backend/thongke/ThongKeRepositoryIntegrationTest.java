@@ -1,6 +1,7 @@
 package com.codegym.bds_backend.thongke;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,9 @@ import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKeItemResponse;
 import com.codegym.bds_backend.thongke.dto.GiaoDichThongKePageResponse;
+import com.codegym.bds_backend.thongke.dto.SoSanhNamResponse;
+import com.codegym.bds_backend.thongke.dto.ThongKeNhanVienItemResponse;
+import com.codegym.bds_backend.thongke.dto.ThongKeNhanVienResponse;
 import com.codegym.bds_backend.thongke.dto.ThongKeResponse;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -47,6 +51,10 @@ class ThongKeRepositoryIntegrationTest {
     private Long deletedAdminTaiKhoanId;
     private Long nonAdminTaiKhoanId;
     private Long bdsDaXoaId;
+    private Long adminId;
+    private Long staffId;
+    private Long khMuaId;
+    private Long khBanId;
 
     @BeforeEach
     void setUp() {
@@ -149,7 +157,131 @@ class ThongKeRepositoryIntegrationTest {
                 .setParameter("id", deletedAdmin.getId())
                 .executeUpdate();
 
+        adminId = admin.getId();
+        staffId = staff.getId();
+        khMuaId = khMua.getId();
+        khBanId = khBan.getId();
         entityManager.clear();
+    }
+
+    @Test
+    void shouldTraKyTruocNullPhanTramKhiNamTruocBangKhong() {
+        ThongKeResponse result = thongKeService.getThongKe(adminTaiKhoanId, NAM_TEST, null, 0, 10);
+
+        assertEquals(0L, result.kyTruoc().soGiaoDichThanhCong());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.kyTruoc().tongThuNhap()));
+        assertNull(result.phanTramSoGiaoDich());
+        assertNull(result.phanTramThuNhap());
+    }
+
+    @Test
+    void shouldLayThang12NamTruocLamKyTruocCuaThang1() {
+        themGiaoDich("GD9911", staffId, LocalDate.of(NAM_TEST, 1, 5), "1000000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9912", staffId, LocalDate.of(NAM_TEST, 1, 6), "1000000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9913", staffId, LocalDate.of(NAM_RONG, 12, 31), "1000000000",
+                TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9914", staffId, LocalDate.of(NAM_RONG, 11, 30), "9000000000",
+                TinhTrangGiaoDich.THANH_CONG);
+
+        ThongKeResponse result = thongKeService.getThongKe(adminTaiKhoanId, NAM_TEST, 1, 0, 10);
+
+        assertEquals(2L, result.soGiaoDichThanhCong());
+        assertEquals(1L, result.kyTruoc().soGiaoDichThanhCong());
+        assertEquals(0, new BigDecimal("10000000").compareTo(result.kyTruoc().tongThuNhap()));
+        assertEquals(100.0, result.phanTramSoGiaoDich());
+        assertEquals(100.0, result.phanTramThuNhap());
+    }
+
+    @Test
+    void shouldSoSanhHaiNamDu12ThangVaBoGiaoDichKhongTinh() {
+        themGiaoDich("GD9921", staffId, LocalDate.of(NAM_RONG, 6, 1), "3000000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9922", staffId, LocalDate.of(NAM_RONG, 6, 2), "3000000000", TinhTrangGiaoDich.THAT_BAI);
+
+        SoSanhNamResponse result = thongKeService.compareNam(adminTaiKhoanId, NAM_TEST, NAM_RONG);
+
+        assertEquals(NAM_TEST, result.namA());
+        assertEquals(NAM_RONG, result.namB());
+        assertEquals(12, result.theoThang().size());
+        assertEquals(1, result.theoThang().get(0).thang());
+        assertEquals(1L, result.theoThang().get(5).soGiaoDichA());
+        assertEquals(1L, result.theoThang().get(5).soGiaoDichB());
+        assertEquals(0, new BigDecimal("30000000").compareTo(result.theoThang().get(5).thuNhapA()));
+        assertEquals(0, new BigDecimal("30000000").compareTo(result.theoThang().get(5).thuNhapB()));
+        assertEquals(1L, result.theoThang().get(7).soGiaoDichA());
+        assertEquals(0L, result.theoThang().get(7).soGiaoDichB());
+        assertEquals(0L, result.theoThang().get(8).soGiaoDichA());
+        assertEquals(2L, result.tongA().soGiaoDichThanhCong());
+        assertEquals(0, new BigDecimal("110000000").compareTo(result.tongA().tongThuNhap()));
+        assertEquals(1L, result.tongB().soGiaoDichThanhCong());
+        assertEquals(100.0, result.phanTramSoGiaoDich());
+        assertEquals(266.7, result.phanTramThuNhap());
+    }
+
+    @Test
+    void shouldBaoLoiKhiHaiNamTrungNhau() {
+        BusinessException loi = assertThrows(BusinessException.class,
+                () -> thongKeService.compareNam(adminTaiKhoanId, NAM_TEST, NAM_TEST));
+
+        assertEquals(HttpStatus.BAD_REQUEST, loi.getStatus());
+        assertEquals("Vui lòng chọn hai năm khác nhau", loi.getMessage());
+    }
+
+    @Test
+    void shouldXepHangNhanVienTheoThuNhapRoiSoGiaoDich() {
+        themGiaoDich("GD9931", staffId, LocalDate.of(NAM_TEST, 3, 1), "5500000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9932", staffId, LocalDate.of(NAM_TEST, 3, 2), "9000000000", TinhTrangGiaoDich.THAT_BAI);
+
+        ThongKeNhanVienResponse result = thongKeService.getThongKeNhanVien(adminTaiKhoanId, NAM_TEST, null);
+
+        assertEquals(NAM_TEST, result.nam());
+        assertNull(result.thang());
+        List<ThongKeNhanVienItemResponse> items = result.items();
+        assertEquals(2, items.size());
+        assertEquals(adminId, items.get(0).nhanVienId());
+        assertEquals("Admin Test 2099", items.get(0).hoTen());
+        assertEquals(2L, items.get(0).soGiaoDichThanhCong());
+        assertEquals(0, new BigDecimal("6000000000").compareTo(items.get(0).tongGiaTri()));
+        assertEquals(0, new BigDecimal("110000000").compareTo(items.get(0).tongThuNhap()));
+        assertEquals(staffId, items.get(1).nhanVienId());
+        assertEquals(1L, items.get(1).soGiaoDichThanhCong());
+        assertEquals(0, new BigDecimal("55000000").compareTo(items.get(1).tongThuNhap()));
+
+        themGiaoDich("GD9933", staffId, LocalDate.of(NAM_TEST, 3, 3), "6000000000", TinhTrangGiaoDich.THANH_CONG);
+        List<ThongKeNhanVienItemResponse> sauKhiThem =
+                thongKeService.getThongKeNhanVien(adminTaiKhoanId, NAM_TEST, null).items();
+        assertEquals(staffId, sauKhiThem.get(0).nhanVienId());
+        assertEquals(adminId, sauKhiThem.get(1).nhanVienId());
+
+        assertTrue(thongKeService.getThongKeNhanVien(adminTaiKhoanId, NAM_TEST, 9).items().isEmpty());
+    }
+
+    @Test
+    void shouldXepNhanVienNhieuGiaoDichHonLenTruocKhiBangThuNhap() {
+        themGiaoDich("GD9941", staffId, LocalDate.of(NAM_TEST, 6, 1), "5000000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9942", staffId, LocalDate.of(NAM_TEST, 6, 2), "5000000000", TinhTrangGiaoDich.THANH_CONG);
+        themGiaoDich("GD9943", staffId, LocalDate.of(NAM_TEST, 6, 3), "1000000000", TinhTrangGiaoDich.THANH_CONG);
+
+        List<ThongKeNhanVienItemResponse> items =
+                thongKeService.getThongKeNhanVien(adminTaiKhoanId, NAM_TEST, null).items();
+
+        assertEquals(0, items.get(0).tongThuNhap().compareTo(items.get(1).tongThuNhap()));
+        assertEquals(staffId, items.get(0).nhanVienId());
+        assertEquals(3L, items.get(0).soGiaoDichThanhCong());
+    }
+
+    private void themGiaoDich(String maGd, Long nhanVienId, LocalDate ngayGd, String soTien, TinhTrangGiaoDich tt) {
+        taoGiaoDich(
+                maGd,
+                entityManager.getReference(NhanVien.class, nhanVienId),
+                entityManager.getReference(KhachHang.class, khMuaId),
+                entityManager.getReference(KhachHang.class, khBanId),
+                taoBds(entityManager.getReference(KhachHang.class, khBanId), ViTri.TRUNG_TAM, "Địa chỉ " + maGd,
+                        new BigDecimal(soTien), TinhTrangBds.DA_BAN),
+                new BigDecimal(soTien),
+                ngayGd,
+                new BigDecimal("1.00"),
+                tt);
+        entityManager.flush();
     }
 
     @Test
