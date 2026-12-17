@@ -11,6 +11,7 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+07:00
     volumes:
       - bds-mysql-data:/var/lib/mysql
     healthcheck:
@@ -42,6 +43,10 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@realia.local}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       APP_CORS_ALLOWEDORIGINS: ${FRONTEND_URL:-http://localhost}
+      TZ: Asia/Ho_Chi_Minh
+      LOG_DIR: /app/logs
+    volumes:
+      - ./logs:/app/logs
     ports:
       - "8080:8080"
 
@@ -50,8 +55,41 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    environment:
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "80:8080"
+
+  db-backup:
+    image: mysql:8.0
+    init: true
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_PWD: ${DB_ROOT_PASSWORD:?Cần đặt DB_ROOT_PASSWORD trong file .env}
+      BACKUP_INTERVAL_DAYS: ${BACKUP_INTERVAL_DAYS:-7}
+      BACKUP_KEEP: ${BACKUP_KEEP:-8}
+    volumes:
+      - ./backup/scripts:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
+
+  backup-sync:
+    image: rclone/rclone
+    init: true
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-gdrive}
+      RCLONE_PATH: ${RCLONE_PATH:-realia-backups}
+    volumes:
+      - ./backups:/backups:ro
+      - ./backup/rclone:/config/rclone
+      - ./backup/scripts:/scripts:ro
+    entrypoint: ["sh", "/scripts/sync-loop.sh"]
 
 volumes:
   bds-mysql-data:
