@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <property name="LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS, Asia/Ho_Chi_Minh} %-5level [%thread] %logger{36} [requestId=%X{requestId:-}] [taiKhoanId=%X{taiKhoanId:-}] - %msg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS, Asia/Ho_Chi_Minh} %-5level [%thread] %logger{36} [requestId=%X{requestId:-}] [taiKhoanId=%X{taiKhoanId:-}] - %replace(%msg){'[\r\n]', '_'}%n"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
