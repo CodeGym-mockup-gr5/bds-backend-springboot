@@ -17,6 +17,8 @@ import com.codegym.bds_backend.duan.DuAnRepository;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
+import com.codegym.bds_backend.goiy.BdsMoiEvent;
+import com.codegym.bds_backend.goiy.LyDoBdsMoi;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -110,6 +112,7 @@ public class BatDongSanDangTinService {
         saved.setMaBds(MaHienThi.format(MaHienThi.BAT_DONG_SAN, saved.getId()));
 
         eventPublisher.publishEvent(new BatDongSanDangTinEvent(saved.getMaBds(), saved.getDiaChi(), saved.getGia()));
+        eventPublisher.publishEvent(new BdsMoiEvent(saved.getId(), LyDoBdsMoi.MOI));
 
         return toResponse(saved, khachHang);
     }

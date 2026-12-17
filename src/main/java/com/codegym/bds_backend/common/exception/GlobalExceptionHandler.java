@@ -1,11 +1,15 @@
 package com.codegym.bds_backend.common.exception;
 
 import com.codegym.bds_backend.common.response.ApiResponse;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import com.codegym.bds_backend.common.response.FieldErrorItem;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +27,22 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler implements ApplicationEventPublisherAware {
     private static final String MSG_INVALID = "Dữ liệu không hợp lệ";
     private static final String MSG_INVALID_VALUE = "Giá trị không hợp lệ";
 
+    private ApplicationEventPublisher eventPublisher;
+
+    @Override
+    public void setApplicationEventPublisher(ApplicationEventPublisher applicationEventPublisher) {
+        this.eventPublisher = applicationEventPublisher;
+    }
+
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
+    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e, HttpServletRequest request) {
         if (e.getStatus().is5xxServerError()) {
             log.error("Lỗi hệ thống khi xử lý nghiệp vụ: {}", e.getMessage(), e);
+            publishLoiHeThong(e, request);
         }
         return build(e.getStatus(), e.getMessage(), e.getErrors());
     }
@@ -96,9 +108,22 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e, HttpServletRequest request) {
         log.error("Lỗi hệ thống không mong đợi", e);
+        publishLoiHeThong(e, request);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi, vui lòng thử lại sau", null);
+    }
+
+    private void publishLoiHeThong(Exception e, HttpServletRequest request) {
+        if (eventPublisher == null) {
+            return;
+        }
+        try {
+            eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.LOI_HE_THONG, null, null,
+                    request.getMethod() + " " + request.getRequestURI() + " " + e.getClass().getSimpleName()));
+        } catch (RuntimeException loiGhiNhatKy) {
+            log.error("Không ghi được nhật ký lỗi hệ thống: {}", loiGhiNhatKy.getMessage());
+        }
     }
 
     private static ResponseEntity<ApiResponse<Void>> build(

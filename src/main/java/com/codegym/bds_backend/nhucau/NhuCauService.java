@@ -5,6 +5,8 @@ import com.codegym.bds_backend.auth.TaiKhoanRepository;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import com.codegym.bds_backend.nhucau.dto.NhuCauFilter;
 import com.codegym.bds_backend.nhucau.dto.NhuCauResponse;
 import com.codegym.bds_backend.nhucau.dto.ThongKeTrangThaiNhuCauResponse;
@@ -12,6 +14,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -30,6 +33,7 @@ public class NhuCauService {
 
     private final NhuCauRepository nhuCauRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<NhuCauResponse> findNhuCau(Long taiKhoanId, NhuCauFilter filter, int page, int size) {
@@ -59,6 +63,8 @@ public class NhuCauService {
         nhuCau.setLyDoTuChoi(null);
         log.info("hanhDong=DUYET doiTuong=NHU_CAU id={} maNc={} nguoiXuLyId={} ketQua=THANH_CONG",
                 nhuCau.getId(), nhuCau.getMaNc(), nguoiXuLyId);
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.DUYET_NHU_CAU, "NHU_CAU",
+                nhuCau.getId(), "maNc=" + nhuCau.getMaNc()));
         return NhuCauResponse.fromEntity(nhuCau);
     }
 
@@ -73,6 +79,8 @@ public class NhuCauService {
         nhuCau.setLyDoTuChoi(lyDo.trim());
         log.info("hanhDong=TU_CHOI doiTuong=NHU_CAU id={} maNc={} nguoiXuLyId={} ketQua=THANH_CONG",
                 nhuCau.getId(), nhuCau.getMaNc(), nguoiXuLyId);
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.TU_CHOI_NHU_CAU, "NHU_CAU",
+                nhuCau.getId(), "maNc=" + nhuCau.getMaNc()));
         return NhuCauResponse.fromEntity(nhuCau);
     }
 

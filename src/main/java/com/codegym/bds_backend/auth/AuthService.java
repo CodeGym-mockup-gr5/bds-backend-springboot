@@ -19,10 +19,13 @@ import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.khachhang.YeuCauDangTinService;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -49,6 +52,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppProperties props;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(noRollbackFor = BusinessException.class)
     public LoginResponse loginTaiKhoan(LoginRequest request) {
@@ -78,6 +82,9 @@ public class AuthService {
         log.info("hanhDong=DANG_NHAP doiTuong=TAI_KHOAN id={} tenDangNhap={} ketQua=THANH_CONG",
                 taiKhoan.getId(), tenDangNhap);
         ThongTinTaiKhoan thongTin = toThongTin(taiKhoan);
+        eventPublisher.publishEvent(NhatKyEvent.of(HanhDongNhatKy.DANG_NHAP_THANH_CONG, taiKhoan.getId(),
+                taiKhoan.getTenDangNhap(), NhatKyEvent.findVaiTroChinh(thongTin.vaiTro()),
+                "TAI_KHOAN", taiKhoan.getId(), null));
         String token = jwtService.generateToken(
                 new JwtPrincipal(taiKhoan.getId(), taiKhoan.getTenDangNhap(), thongTin.vaiTro()));
         return new LoginResponse(token, thongTin);
@@ -138,12 +145,15 @@ public class AuthService {
             if (!taiKhoan.chuSoHuuConHieuLuc() || email == null || email.isBlank()) {
                 log.warn("hanhDong=QUEN_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THAT_BAI lyDo=KHONG_CO_EMAIL_HOP_LE",
                         taiKhoan.getId());
+                publishNhatKyTaiKhoan(HanhDongNhatKy.QUEN_MAT_KHAU, taiKhoan,
+                        "ketQua=THAT_BAI lyDo=KHONG_CO_EMAIL_HOP_LE");
                 return;
             }
             String token = tokenXacThucService.createToken(taiKhoan, LoaiToken.DAT_LAI_MAT_KHAU);
             mailService.sendDatLaiMatKhau(
                     email, taiKhoan.hoTenChuSoHuu(), token, props.security().resetPasswordTokenMinutes());
             log.info("hanhDong=QUEN_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=DA_GUI_EMAIL", taiKhoan.getId());
+            publishNhatKyTaiKhoan(HanhDongNhatKy.QUEN_MAT_KHAU, taiKhoan, "ketQua=DA_GUI_EMAIL");
         });
     }
 
@@ -163,7 +173,7 @@ public class AuthService {
         log.info("hanhDong=DAT_LAI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THANH_CONG", taiKhoan.getId());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public void changePasswordTaiKhoan(Long taiKhoanId, ChangePasswordRequest request) {
         TaiKhoan taiKhoan = taiKhoanRepository
                 .findWithChuSoHuuById(taiKhoanId)
@@ -177,6 +187,7 @@ public class AuthService {
                 || !passwordEncoder.matches(request.matKhauCu(), taiKhoan.getMatKhauHash())) {
             log.warn("hanhDong=DOI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THAT_BAI lyDo=SAI_MAT_KHAU_CU",
                     taiKhoan.getId());
+            publishNhatKyTaiKhoan(HanhDongNhatKy.DOI_MAT_KHAU, taiKhoan, "ketQua=THAT_BAI lyDo=SAI_MAT_KHAU_CU");
             throw BusinessException.fieldConflict("matKhauCu", "Mật khẩu cũ không đúng");
         }
         if (passwordEncoder.matches(request.matKhauMoi(), taiKhoan.getMatKhauHash())) {
@@ -191,6 +202,7 @@ public class AuthService {
         taiKhoan.setBiKhoa(false);
         taiKhoanRepository.save(taiKhoan);
         log.info("hanhDong=DOI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THANH_CONG", taiKhoan.getId());
+        publishNhatKyTaiKhoan(HanhDongNhatKy.DOI_MAT_KHAU, taiKhoan, "ketQua=THANH_CONG");
     }
 
     @Transactional(readOnly = true)
@@ -234,11 +246,18 @@ public class AuthService {
                 List.copyOf(vaiTro), laKhBan, trangThaiDuyet);
     }
 
-    private static BusinessException loginThatBai(
+    private BusinessException loginThatBai(
             String tenDangNhap, Long taiKhoanId, String lyDo, BusinessException loi) {
         log.warn("hanhDong=DANG_NHAP doiTuong=TAI_KHOAN id={} tenDangNhap={} ketQua=THAT_BAI lyDo={}",
                 taiKhoanId, tenDangNhap, lyDo);
+        eventPublisher.publishEvent(NhatKyEvent.of(HanhDongNhatKy.DANG_NHAP_THAT_BAI, null, tenDangNhap, null,
+                "TAI_KHOAN", null, "lyDo=" + lyDo));
         return loi;
+    }
+
+    private void publishNhatKyTaiKhoan(HanhDongNhatKy hanhDong, TaiKhoan taiKhoan, String moTa) {
+        eventPublisher.publishEvent(NhatKyEvent.of(hanhDong, taiKhoan.getId(), taiKhoan.getTenDangNhap(),
+                NhatKyEvent.findVaiTroChinh(toThongTin(taiKhoan).vaiTro()), "TAI_KHOAN", taiKhoan.getId(), moTa));
     }
 
     private static BusinessException invalidLogin() {

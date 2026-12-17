@@ -3,6 +3,8 @@ package com.codegym.bds_backend.thongbao;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -42,9 +44,16 @@ public class ThongBao {
     @Column(name = "noi_dung", nullable = false, columnDefinition = "mediumtext")
     private String noiDung;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "nguoi_tao_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "nguoi_tao_id")
     private NhanVien nguoiTao;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "loai", nullable = false, length = 10)
+    private LoaiThongBao loai = LoaiThongBao.CHUNG;
+
+    @Column(name = "duong_dan")
+    private String duongDan;
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;

@@ -9,8 +9,11 @@ import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.khachhang.dto.DuyetKhachHangResponse;
 import com.codegym.bds_backend.khachhang.dto.KhachHangChoDuyetResponse;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -30,6 +33,7 @@ public class KhachHangDuyetService {
 
     private final KhachHangRepository khachHangRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<KhachHangChoDuyetResponse> getDanhSachKhachHangChoDuyet(
@@ -50,6 +54,8 @@ public class KhachHangDuyetService {
         khachHang.setLyDoTuChoi(null);
         log.info("hanhDong=DUYET_DANG_TIN_BAN doiTuong=KHACH_HANG id={} maKh={} ketQua=THANH_CONG",
                 khachHang.getId(), khachHang.getMaKh());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.DUYET_KHACH_HANG, "KHACH_HANG",
+                khachHang.getId(), "maKh=" + khachHang.getMaKh()));
         return toDuyetResponse(khachHang);
     }
 
@@ -61,6 +67,8 @@ public class KhachHangDuyetService {
         khachHang.setLyDoTuChoi(lyDo.trim());
         log.info("hanhDong=TU_CHOI_DANG_TIN_BAN doiTuong=KHACH_HANG id={} maKh={} ketQua=THANH_CONG",
                 khachHang.getId(), khachHang.getMaKh());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.TU_CHOI_KHACH_HANG,
+                "KHACH_HANG", khachHang.getId(), "maKh=" + khachHang.getMaKh()));
         return toDuyetResponse(khachHang);
     }
 

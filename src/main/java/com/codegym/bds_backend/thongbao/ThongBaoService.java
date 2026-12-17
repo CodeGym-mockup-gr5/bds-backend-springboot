@@ -13,6 +13,7 @@ import com.codegym.bds_backend.thongbao.dto.ThongBaoCuaToiResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoPublicResponse;
 import com.codegym.bds_backend.thongbao.dto.ThongBaoResponse;
 import com.codegym.bds_backend.thongbao.dto.UpdateThongBaoRequest;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -40,19 +41,19 @@ public class ThongBaoService {
     private final ThongBaoHtmlSanitizer thongBaoHtmlSanitizer;
 
     public PageResponse<ThongBaoResponse> findThongBao(Pageable pageable) {
-        Page<ThongBao> page = thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable);
+        Page<ThongBao> page = thongBaoRepository.findAllByLoaiOrderByNgayDescIdDesc(LoaiThongBao.CHUNG, pageable);
         return PageResponse.of(page.map(ThongBaoResponse::fromEntity));
     }
 
     public ThongBaoResponse findThongBaoById(Long id) {
-        ThongBao thongBao = thongBaoRepository.findWithNguoiTaoById(id)
+        ThongBao thongBao = thongBaoRepository.findWithNguoiTaoByIdAndLoai(id, LoaiThongBao.CHUNG)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo với mã " + id));
         return ThongBaoResponse.fromEntity(thongBao);
     }
 
     public List<ThongBaoPublicResponse> findTopThongBaoMoiNhat(int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        return thongBaoRepository.findAllByOrderByNgayDescIdDesc(PageRequest.of(0, safeLimit))
+        return thongBaoRepository.findAllByLoaiOrderByNgayDescIdDesc(LoaiThongBao.CHUNG, PageRequest.of(0, safeLimit))
                 .getContent()
                 .stream()
                 .map(ThongBaoPublicResponse::fromEntity)
@@ -82,6 +83,24 @@ public class ThongBaoService {
                 saved.getId(), saved.getTenThongBao(), saved.getNgay(), thoiDiemTao, taiKhoanNhanIds));
         log.info("Tạo mới thông báo id={} bởi nhân viên id={}", saved.getId(), nhanVien.getId());
         return ThongBaoResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    public void createThongBaoCaNhan(TaiKhoan nguoiNhan, String tenThongBao, String noiDung, String duongDan) {
+        ThongBao thongBao = new ThongBao();
+        thongBao.setLoai(LoaiThongBao.CA_NHAN);
+        thongBao.setTenThongBao(tenThongBao);
+        thongBao.setNoiDung(noiDung);
+        thongBao.setDuongDan(duongDan);
+        thongBao.setNgay(LocalDate.now(MUI_GIO_VN));
+        ThongBao saved = thongBaoRepository.save(thongBao);
+
+        ThongBaoNguoiDung tbnd = new ThongBaoNguoiDung();
+        tbnd.setThongBao(saved);
+        tbnd.setTaiKhoan(nguoiNhan);
+        thongBaoNguoiDungRepository.save(tbnd);
+        eventPublisher.publishEvent(new ThongBaoDaTaoEvent(saved.getId(), saved.getTenThongBao(), saved.getNgay(),
+                LocalDateTime.now(MUI_GIO_VN), List.of(nguoiNhan.getId())));
     }
 
     public PageResponse<ThongBaoCuaToiResponse> findThongBaoCuaToi(
@@ -142,7 +161,7 @@ public class ThongBaoService {
     @Transactional
     public ThongBaoResponse updateThongBao(Long id, UpdateThongBaoRequest request) {
         String noiDungDaLoc = thongBaoHtmlSanitizer.sanitizeNoiDung(request.noiDung());
-        ThongBao thongBao = thongBaoRepository.findWithNguoiTaoById(id)
+        ThongBao thongBao = thongBaoRepository.findWithNguoiTaoByIdAndLoai(id, LoaiThongBao.CHUNG)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy thông báo với mã " + id));
 
         thongBao.setTenThongBao(request.tenThongBao().trim());
@@ -156,7 +175,7 @@ public class ThongBaoService {
 
     @Transactional
     public void deleteThongBao(Long id) {
-        ThongBao thongBao = thongBaoRepository.findById(id)
+        ThongBao thongBao = thongBaoRepository.findByIdAndLoai(id, LoaiThongBao.CHUNG)
                 .orElseThrow(() -> new NotFoundException("Không tồn tại dữ liệu để xóa"));
         thongBaoRepository.delete(thongBao);
         log.info("Xóa thông báo id={}", id);

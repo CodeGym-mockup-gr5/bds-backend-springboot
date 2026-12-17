@@ -12,6 +12,8 @@ import com.codegym.bds_backend.common.response.PageResponse;
 import com.codegym.bds_backend.common.util.LikeEscaper;
 import com.codegym.bds_backend.common.util.MaHienThi;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
+import com.codegym.bds_backend.goiy.BdsMoiEvent;
+import com.codegym.bds_backend.goiy.LyDoBdsMoi;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichDetailResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichListItemResponse;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichSearchRequest;
@@ -19,12 +21,15 @@ import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -61,6 +66,7 @@ public class GiaoDichService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final KhachHangRepository khachHangRepository;
     private final NhanVienRepository nhanVienRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** Signed-in staff as stored in the database, not as written in the token. */
     record NguoiDungNoiBo(Long nhanVienId, boolean laAdmin) {
@@ -131,6 +137,8 @@ public class GiaoDichService {
         log.info("hanhDong=TAO doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} tinhTrang={} nhanVienId={} "
                         + "ketQua=THANH_CONG", saved.getId(), saved.getMaGd(), batDongSan.getMaBds(),
                 saved.getSoTien(), saved.getTinhTrang(), nguoiDung.nhanVienId());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.TAO_GIAO_DICH, "GIAO_DICH",
+                saved.getId(), moTaGiaoDich(saved.getMaGd(), batDongSan.getMaBds(), saved.getTinhTrang())));
         return getGiaoDich(saved.getId());
     }
 
@@ -171,6 +179,7 @@ public class GiaoDichService {
         boolean thanhCongMoi = tinhTrangMoi == TinhTrangGiaoDich.THANH_CONG;
         if (daThanhCong && (!cungBatDongSan || !thanhCongMoi)) {
             batDongSanCu.setTinhTrang(TinhTrangBds.CO_SAN);
+            eventPublisher.publishEvent(new BdsMoiEvent(batDongSanCu.getId(), LyDoBdsMoi.CO_SAN_LAI));
         }
         if (thanhCongMoi && !(daThanhCong && cungBatDongSan)) {
             banBatDongSan(batDongSanMoi, giaoDich);
@@ -179,6 +188,8 @@ public class GiaoDichService {
         log.info("hanhDong=SUA doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} tinhTrang={} nhanVienId={} "
                         + "ketQua=THANH_CONG", giaoDich.getId(), giaoDich.getMaGd(), batDongSanMoi.getMaBds(),
                 giaoDich.getSoTien(), tinhTrangMoi, nguoiDung.nhanVienId());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.SUA_GIAO_DICH, "GIAO_DICH",
+                giaoDich.getId(), moTaGiaoDich(giaoDich.getMaGd(), batDongSanMoi.getMaBds(), tinhTrangMoi)));
         return getGiaoDich(id);
     }
 
@@ -227,6 +238,13 @@ public class GiaoDichService {
         log.info("hanhDong=CHUYEN_THANH_CONG doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} "
                         + "soGiaoDichKhacThatBai={} ketQua=THANH_CONG", giaoDichThanhCong.getId(),
                 giaoDichThanhCong.getMaGd(), batDongSan.getMaBds(), giaoDichThanhCong.getSoTien(), soGiaoDichThatBai);
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.GIAO_DICH_THANH_CONG,
+                "GIAO_DICH", giaoDichThanhCong.getId(), moTaGiaoDich(giaoDichThanhCong.getMaGd(),
+                        batDongSan.getMaBds(), TinhTrangGiaoDich.THANH_CONG)));
+    }
+
+    private static String moTaGiaoDich(String maGd, String maBds, TinhTrangGiaoDich tinhTrang) {
+        return "maGd=" + maGd + " maBds=" + maBds + " tinhTrang=" + tinhTrang;
     }
 
     /**
@@ -269,6 +287,8 @@ public class GiaoDichService {
         giaoDichRepository.delete(giaoDich);
         log.info("hanhDong=XOA doiTuong=GIAO_DICH id={} maGd={} nhanVienId={} ketQua=THANH_CONG",
                 giaoDich.getId(), giaoDich.getMaGd(), nguoiDung.nhanVienId());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.XOA_GIAO_DICH, "GIAO_DICH",
+                giaoDich.getId(), "maGd=" + giaoDich.getMaGd()));
     }
 
     /**

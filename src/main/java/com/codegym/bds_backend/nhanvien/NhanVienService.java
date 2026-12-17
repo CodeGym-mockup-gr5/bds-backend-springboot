@@ -14,11 +14,14 @@ import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.dto.CreateNhanVienRequest;
 import com.codegym.bds_backend.nhanvien.dto.NhanVienResponse;
 import com.codegym.bds_backend.nhanvien.dto.UpdateNhanVienRequest;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -37,6 +40,7 @@ public class NhanVienService {
     private final TaiKhoanService taiKhoanService;
     private final KhachHangRepository khachHangRepository;
     private final ChucVuRepository chucVuRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<NhanVienResponse> findDanhSachNhanVien(
@@ -163,6 +167,8 @@ public class NhanVienService {
 
         nhanVienRepository.delete(nv);
         log.info("hanhDong=XOA doiTuong=NHAN_VIEN id={} maNv={} ketQua=THANH_CONG", id, nv.getMaNv());
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.XOA_NHAN_VIEN, "NHAN_VIEN", id,
+                "maNv=" + nv.getMaNv()));
     }
 
     private String kiemTraChucVuHopLe(String chucVu) {
