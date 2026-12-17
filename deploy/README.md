@@ -13,6 +13,17 @@ Toàn bộ hệ thống chạy giờ Việt Nam (UTC+7):
 
 Kiểm tra nhanh: `docker compose exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT NOW(), @@global.time_zone"'`.
 
+## Kafka
+
+Backend dùng Kafka cho hai luồng bất đồng bộ: báo khách khi có BĐS mới phù hợp nhu cầu (topic `realia.bds-moi`) và nhật ký hoạt động (topic `realia.nhat-ky`). Mỗi topic 3 partition; sự kiện xử lý lỗi sau 3 lần thử lại được chuyển sang topic `<tên>.DLT`.
+
+- Service `kafka` (image `apache/kafka:3.9.0`) chạy KRaft một node (broker + controller), heap `-Xmx512m -Xms256m`, dữ liệu trong volume `bds-kafka-data`. Listener nội bộ `kafka:9092`, không mở cổng ra host.
+- `backend` chờ `kafka` healthy rồi mới chạy, kết nối qua `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`. Topic được backend tự tạo khi khởi động.
+- Kafka không chạy thì nghiệp vụ vẫn hoạt động, chỉ mất thông báo gợi ý và nhật ký của khoảng thời gian đó (backend ghi log ERROR).
+- `KAFKA_ENABLED=false` tắt hẳn Kafka: không gửi sự kiện, không chạy listener, không tự tạo topic. Chạy dev chỉ với MySQL (`./mvnw spring-boot:run`, không có Kafka) thì đặt biến này để không bị log lỗi kết nối liên tục, ví dụ `KAFKA_ENABLED=false ./mvnw spring-boot:run`. Khi đó không có thông báo gợi ý BĐS và không ghi nhật ký hoạt động.
+- Giao diện xem topic (không chạy mặc định): `docker compose --profile tools up -d kafka-ui`, mở `http://localhost:8090` trên máy chủ. Tắt: `docker compose stop kafka-ui`.
+- Xem nhanh bằng dòng lệnh: `docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list`.
+
 ## Sao lưu và khôi phục
 
 **Cơ chế bù lịch.** Máy không bật 24/7 nên không dùng cron cố định. Service `db-backup` kiểm tra lúc khởi động và sau đó mỗi giờ: nếu chưa có bản sao lưu nào hoặc bản mới nhất cũ hơn `BACKUP_INTERVAL_DAYS` ngày (mặc định 7) thì sao lưu ngay. Bật máy sau nhiều ngày nghỉ sẽ có bản sao lưu trong vài phút.

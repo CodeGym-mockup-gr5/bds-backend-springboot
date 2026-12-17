@@ -31,6 +31,25 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+    consumer:
+      group-id: realia-backend
+      auto-offset-reset: earliest
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.codegym.bds_backend.*
+    listener:
+      auto-startup: ${app.kafka.enabled:true}
+    admin:
+      auto-create: ${app.kafka.enabled:true}
 
 server:
   port: 8080
@@ -65,6 +84,9 @@ app:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}
     api-key: ${CLOUDINARY_API_KEY:}
     api-secret: ${CLOUDINARY_API_SECRET:}
+  kafka:
+    # KAFKA_ENABLED=false: chạy không cần Kafka (dev chỉ có MySQL, test). Tắt gửi sự kiện, listener và tạo topic.
+    enabled: ${KAFKA_ENABLED:true}
   bat-dong-san:
     default-page-size: 10
     page-max-size: 100

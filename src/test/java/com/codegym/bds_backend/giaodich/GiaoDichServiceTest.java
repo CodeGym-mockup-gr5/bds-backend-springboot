@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -62,7 +64,7 @@ class GiaoDichServiceTest {
     @BeforeEach
     void setUp() {
         giaoDichService = new GiaoDichService(giaoDichRepository, new GiaoDichMapper(), taiKhoanRepository,
-                khachHangRepository, nhanVienRepository);
+                khachHangRepository, nhanVienRepository, mock(ApplicationEventPublisher.class));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 new JwtPrincipal(TAI_KHOAN_ID, "nv", List.of("ROLE_NHAN_VIEN")),
                 null,

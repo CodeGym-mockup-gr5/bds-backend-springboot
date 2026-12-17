@@ -1,0 +1,20 @@
+package com.codegym.bds_backend.nhatky;
+
+public enum HanhDongNhatKy {
+    DANG_NHAP_THANH_CONG,
+    DANG_NHAP_THAT_BAI,
+    QUEN_MAT_KHAU,
+    DOI_MAT_KHAU,
+    TAO_GIAO_DICH,
+    SUA_GIAO_DICH,
+    XOA_GIAO_DICH,
+    GIAO_DICH_THANH_CONG,
+    DUYET_KHACH_HANG,
+    TU_CHOI_KHACH_HANG,
+    DUYET_NHU_CAU,
+    TU_CHOI_NHU_CAU,
+    XOA_BAT_DONG_SAN,
+    XOA_KHACH_HANG,
+    XOA_NHAN_VIEN,
+    LOI_HE_THONG
+}

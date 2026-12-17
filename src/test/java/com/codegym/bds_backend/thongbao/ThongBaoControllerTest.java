@@ -277,7 +277,8 @@ class ThongBaoControllerTest {
                 "Nguyễn Thành Long",
                 false,
                 null,
-                LocalDateTime.of(2026, 10, 1, 9, 0));
+                LocalDateTime.of(2026, 10, 1, 9, 0),
+                null);
         when(thongBaoService.findThongBaoCuaToi(eq(101L), eq(true), any(Pageable.class)))
                 .thenReturn(new PageResponse<>(List.of(item), 0, 10, 1, 1));
 
@@ -313,7 +314,8 @@ class ThongBaoControllerTest {
                 "Nguyễn Thành Long",
                 true,
                 LocalDateTime.of(2026, 10, 1, 10, 0),
-                LocalDateTime.of(2026, 10, 1, 9, 0));
+                LocalDateTime.of(2026, 10, 1, 9, 0),
+                null);
         when(thongBaoService.markDaDoc(1L, 101L)).thenReturn(item);
 
         mockMvc.perform(patch("/api/v1/thong-bao/1/da-doc"))

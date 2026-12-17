@@ -89,7 +89,7 @@ class ThongBaoServiceTest {
     void findThongBao_coKetQua_traVePageResponse() {
         Pageable pageable = PageRequest.of(0, 10);
         Page<ThongBao> page = new PageImpl<>(List.of(thongBao), pageable, 1);
-        when(thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable)).thenReturn(page);
+        when(thongBaoRepository.findAllByLoaiOrderByNgayDescIdDesc(LoaiThongBao.CHUNG, pageable)).thenReturn(page);
 
         PageResponse<ThongBaoResponse> response = thongBaoService.findThongBao(pageable);
 
@@ -102,7 +102,7 @@ class ThongBaoServiceTest {
     void findTopThongBaoMoiNhat_traVeDanhSachPublicResponse() {
         Pageable pageable = PageRequest.of(0, 5);
         Page<ThongBao> page = new PageImpl<>(List.of(thongBao), pageable, 1);
-        when(thongBaoRepository.findAllByOrderByNgayDescIdDesc(pageable)).thenReturn(page);
+        when(thongBaoRepository.findAllByLoaiOrderByNgayDescIdDesc(LoaiThongBao.CHUNG, pageable)).thenReturn(page);
 
         List<ThongBaoPublicResponse> result = thongBaoService.findTopThongBaoMoiNhat(5);
 
@@ -114,7 +114,7 @@ class ThongBaoServiceTest {
 
     @Test
     void findThongBaoById_tonTai_traVeChiTiet() {
-        when(thongBaoRepository.findWithNguoiTaoById(1L)).thenReturn(Optional.of(thongBao));
+        when(thongBaoRepository.findWithNguoiTaoByIdAndLoai(1L, LoaiThongBao.CHUNG)).thenReturn(Optional.of(thongBao));
 
         ThongBaoResponse response = thongBaoService.findThongBaoById(1L);
 
@@ -125,7 +125,7 @@ class ThongBaoServiceTest {
 
     @Test
     void findThongBaoById_khongTonTai_nemNotFoundException() {
-        when(thongBaoRepository.findWithNguoiTaoById(999L)).thenReturn(Optional.empty());
+        when(thongBaoRepository.findWithNguoiTaoByIdAndLoai(999L, LoaiThongBao.CHUNG)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> thongBaoService.findThongBaoById(999L));
     }
@@ -201,7 +201,7 @@ class ThongBaoServiceTest {
         UpdateThongBaoRequest request = new UpdateThongBaoRequest(
                 LocalDate.of(2026, 9, 3), "Tiêu đề cập nhật", "Nội dung mới");
 
-        when(thongBaoRepository.findWithNguoiTaoById(1L)).thenReturn(Optional.of(thongBao));
+        when(thongBaoRepository.findWithNguoiTaoByIdAndLoai(1L, LoaiThongBao.CHUNG)).thenReturn(Optional.of(thongBao));
         when(thongBaoRepository.save(any(ThongBao.class))).thenReturn(thongBao);
 
         ThongBaoResponse response = thongBaoService.updateThongBao(1L, request);
@@ -217,7 +217,7 @@ class ThongBaoServiceTest {
                 LocalDate.of(2026, 9, 3), "Tiêu đề",
                 "<p style=\"color:red\" onclick=\"x()\">Xin <strong>chào</strong></p><script>alert(1)</script>");
 
-        when(thongBaoRepository.findWithNguoiTaoById(1L)).thenReturn(Optional.of(thongBao));
+        when(thongBaoRepository.findWithNguoiTaoByIdAndLoai(1L, LoaiThongBao.CHUNG)).thenReturn(Optional.of(thongBao));
         when(thongBaoRepository.save(any(ThongBao.class))).thenReturn(thongBao);
 
         ThongBaoResponse response = thongBaoService.updateThongBao(1L, request);
@@ -239,7 +239,7 @@ class ThongBaoServiceTest {
 
     @Test
     void deleteThongBao_tonTai_xoaThanhCong() {
-        when(thongBaoRepository.findById(1L)).thenReturn(Optional.of(thongBao));
+        when(thongBaoRepository.findByIdAndLoai(1L, LoaiThongBao.CHUNG)).thenReturn(Optional.of(thongBao));
 
         thongBaoService.deleteThongBao(1L);
 
@@ -248,7 +248,7 @@ class ThongBaoServiceTest {
 
     @Test
     void deleteThongBao_khongTonTai_nemNotFoundVoiMessageQuyDinh() {
-        when(thongBaoRepository.findById(999L)).thenReturn(Optional.empty());
+        when(thongBaoRepository.findByIdAndLoai(999L, LoaiThongBao.CHUNG)).thenReturn(Optional.empty());
 
         NotFoundException exception = assertThrows(
                 NotFoundException.class, () -> thongBaoService.deleteThongBao(999L));

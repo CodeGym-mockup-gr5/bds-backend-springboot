@@ -19,13 +19,18 @@ import com.codegym.bds_backend.common.enums.TrangThaiDuyet;
 import com.codegym.bds_backend.giaodich.dto.GiaoDichRequest;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.nhanvien.NhanVien;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -35,6 +40,7 @@ import org.springframework.web.context.WebApplicationContext;
 /** SRS 5.8.3 POST /api/v1/giao-dich. Each test creates its own data and rolls it back. */
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class GiaoDichThemIntegrationTest {
 
     private static final String URL = "/api/v1/giao-dich";
@@ -109,6 +115,21 @@ class GiaoDichThemIntegrationTest {
                 .andExpect(jsonPath("$.data.tinhTrang", is("DANG_XU_LY")))
                 .andExpect(jsonPath("$.data.coTheSua", is(true)))
                 .andExpect(jsonPath("$.data.coTheXoa", is(true)));
+    }
+
+    @Test
+    void shouldPublishNhatKyTaoGiaoDichWithSignedInStaff(ApplicationEvents events) throws Exception {
+        mockMvc.perform(taoGiaoDich(hopLe(null)).with(dangNhap(taiKhoanA, ROLE_NHAN_VIEN)))
+                .andExpect(status().isCreated());
+
+        List<NhatKyEvent> nhatKy = events.stream(NhatKyEvent.class)
+                .filter(e -> e.hanhDong() == HanhDongNhatKy.TAO_GIAO_DICH)
+                .toList();
+        assertThat(nhatKy).hasSize(1);
+        assertThat(nhatKy.get(0).taiKhoanId()).isEqualTo(taiKhoanA.getId());
+        assertThat(nhatKy.get(0).vaiTro()).isEqualTo("NHAN_VIEN");
+        assertThat(nhatKy.get(0).doiTuong()).isEqualTo("GIAO_DICH");
+        assertThat(nhatKy.get(0).moTa()).contains("maBds=TBDS-941");
     }
 
     @Test

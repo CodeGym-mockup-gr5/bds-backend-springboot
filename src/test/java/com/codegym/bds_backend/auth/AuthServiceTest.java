@@ -23,6 +23,8 @@ import com.codegym.bds_backend.common.exception.BadRequestException;
 import com.codegym.bds_backend.common.exception.BusinessException;
 import com.codegym.bds_backend.common.exception.NotFoundException;
 import com.codegym.bds_backend.config.AppProperties;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import com.codegym.bds_backend.khachhang.KhachHang;
 import com.codegym.bds_backend.khachhang.KhachHangRepository;
 import com.codegym.bds_backend.nhanvien.NhanVien;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -67,6 +70,9 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private AuthService service;
 
     @BeforeEach
@@ -86,7 +92,8 @@ class AuthServiceTest {
                 mailService,
                 passwordEncoder,
                 jwtService,
-                props);
+                props,
+                eventPublisher);
     }
 
     @Test
@@ -101,6 +108,21 @@ class AuthServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, e.getStatus());
         assertTrue(taiKhoan.isBiKhoa());
         assertEquals(5, taiKhoan.getSoLanDangNhapSai());
+    }
+
+    @Test
+    void shouldPublishNhatKyDangNhapThatBaiWithoutTaiKhoanIdAndWithoutNewLine() {
+        when(taiKhoanRepository.findWithChuSoHuuByTenDangNhap("ai\nđó")).thenReturn(Optional.empty());
+
+        assertThrows(BusinessException.class, () -> service.loginTaiKhoan(new LoginRequest("ai\nđó", "sai")));
+
+        ArgumentCaptor<NhatKyEvent> captor = ArgumentCaptor.forClass(NhatKyEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        NhatKyEvent event = captor.getValue();
+        assertEquals(HanhDongNhatKy.DANG_NHAP_THAT_BAI, event.hanhDong());
+        assertNull(event.taiKhoanId());
+        assertEquals("ai_đó", event.tenDangNhap());
+        assertEquals("lyDo=KHONG_TON_TAI", event.moTa());
     }
 
     @Test

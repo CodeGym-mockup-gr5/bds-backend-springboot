@@ -9,8 +9,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ThongBaoRepository extends JpaRepository<ThongBao, Long> {
 
     @EntityGraph(attributePaths = {"nguoiTao"})
-    Page<ThongBao> findAllByOrderByNgayDescIdDesc(Pageable pageable);
+    Page<ThongBao> findAllByLoaiOrderByNgayDescIdDesc(LoaiThongBao loai, Pageable pageable);
 
     @EntityGraph(attributePaths = {"nguoiTao"})
-    Optional<ThongBao> findWithNguoiTaoById(Long id);
+    Optional<ThongBao> findWithNguoiTaoByIdAndLoai(Long id, LoaiThongBao loai);
+
+    Optional<ThongBao> findByIdAndLoai(Long id, LoaiThongBao loai);
 }

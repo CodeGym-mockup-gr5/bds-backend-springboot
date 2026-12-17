@@ -14,12 +14,15 @@ import com.codegym.bds_backend.duan.DuAn;
 import com.codegym.bds_backend.duan.DuAnRepository;
 import com.codegym.bds_backend.giaodich.TinhTrangGiaoDich;
 import com.codegym.bds_backend.khachhang.KhachHang;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -54,6 +57,7 @@ public class BatDongSanQuanLyService {
     private final BatDongSanProperties batDongSanProperties;
     private final DuAnRepository duAnRepository;
     private final BatDongSanMapper batDongSanMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PageResponse<BatDongSanQuanLyItemResponse> findDanhSachBatDongSanQuanLy(
             Long taiKhoanId, BatDongSanQuanLySearchRequest request) {
@@ -96,6 +100,8 @@ public class BatDongSanQuanLyService {
         }
         log.info("hanhDong=XOA doiTuong=BAT_DONG_SAN id={} maBds={} taiKhoanAdminId={} ketQua=THANH_CONG",
                 id, resolveMaBds(bds), taiKhoanId);
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.XOA_BAT_DONG_SAN, "BAT_DONG_SAN",
+                id, "maBds=" + resolveMaBds(bds)));
     }
 
     @Transactional

@@ -20,10 +20,13 @@ import com.codegym.bds_backend.khachhang.dto.KhachHangResponse;
 import com.codegym.bds_backend.khachhang.dto.LoaiKhachHang;
 import com.codegym.bds_backend.khachhang.dto.UpdateKhachHangRequest;
 import com.codegym.bds_backend.nhanvien.NhanVienRepository;
+import com.codegym.bds_backend.nhatky.HanhDongNhatKy;
+import com.codegym.bds_backend.nhatky.NhatKyEvent;
 import com.codegym.bds_backend.nhucau.NhuCauRepository;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -52,6 +55,7 @@ public class KhachHangService {
     private final GiaoDichRepository giaoDichRepository;
     private final NhuCauRepository nhuCauRepository;
     private final BatDongSanRepository batDongSanRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<KhachHangListItemResponse> findDanhSachKhachHang(
@@ -199,6 +203,8 @@ public class KhachHangService {
                 id, TinhTrangBds.CO_SAN, deletedAt);
         log.info("hanhDong=XOA doiTuong=KHACH_HANG id={} maKh={} soNhuCauDaXoa={} soBdsCoSanDaXoa={} "
                 + "ketQua=THANH_CONG", id, kh.getMaKh(), soNhuCauDaXoa, soBdsDaXoa);
+        eventPublisher.publishEvent(NhatKyEvent.ofNguoiDungHienTai(HanhDongNhatKy.XOA_KHACH_HANG, "KHACH_HANG", id,
+                "maKh=" + kh.getMaKh() + " soNhuCauDaXoa=" + soNhuCauDaXoa + " soBdsCoSanDaXoa=" + soBdsDaXoa));
     }
 
     private static void validateLoaiKhachHang(boolean laKhMua, boolean laKhBan) {

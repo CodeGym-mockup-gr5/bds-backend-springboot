@@ -16,7 +16,8 @@ public record ThongBaoCuaToiResponse(
         String tenNguoiTao,
         boolean daXem,
         LocalDateTime xemLuc,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String duongDan) {
 
     public static ThongBaoCuaToiResponse fromEntity(ThongBaoNguoiDung tbnd) {
         ThongBao tb = tbnd.getThongBao();
@@ -31,6 +32,7 @@ public record ThongBaoCuaToiResponse(
                 tenNguoiTao,
                 tbnd.isDaXem(),
                 tbnd.getXemLuc(),
-                tbnd.getCreatedAt());
+                tbnd.getCreatedAt(),
+                tb.getDuongDan());
     }
 }
