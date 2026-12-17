@@ -162,7 +162,7 @@ public class NhanVienService {
         }
 
         nhanVienRepository.delete(nv);
-        log.info("Xóa mềm nhân viên thành công, id: {}", id);
+        log.info("hanhDong=XOA doiTuong=NHAN_VIEN id={} maNv={} ketQua=THANH_CONG", id, nv.getMaNv());
     }
 
     private String kiemTraChucVuHopLe(String chucVu) {

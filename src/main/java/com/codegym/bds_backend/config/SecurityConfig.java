@@ -4,11 +4,13 @@ import com.codegym.bds_backend.auth.JwtAuthenticationFilter;
 import com.codegym.bds_backend.auth.JwtService;
 import com.codegym.bds_backend.auth.TaiKhoanHopLeChecker;
 import com.codegym.bds_backend.auth.TokenBlacklistService;
+import com.codegym.bds_backend.common.log.TaiKhoanMdcFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,6 +29,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+@Slf4j
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor
@@ -72,14 +75,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/footer/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((req, res, e) ->
-                                writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "Vui lòng đăng nhập"))
-                        .accessDeniedHandler((req, res, e) -> writeError(
-                                res, HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền thực hiện chức năng này")))
+                        .authenticationEntryPoint((req, res, e) -> {
+                            log.warn("Chưa xác thực 401: {} {}", req.getMethod(), req.getRequestURI());
+                            writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "Vui lòng đăng nhập");
+                        })
+                        .accessDeniedHandler((req, res, e) -> {
+                            log.warn("Từ chối truy cập 403: {} {}", req.getMethod(), req.getRequestURI());
+                            writeError(res, HttpServletResponse.SC_FORBIDDEN,
+                                    "Bạn không có quyền thực hiện chức năng này");
+                        }))
 
                 .addFilterBefore(
                         new JwtAuthenticationFilter(jwtService, tokenBlacklistService, taiKhoanHopLeChecker),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new TaiKhoanMdcFilter(), JwtAuthenticationFilter.class);
         return http.build();
     }
 

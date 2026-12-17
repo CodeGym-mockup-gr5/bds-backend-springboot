@@ -48,7 +48,8 @@ public class KhachHangDuyetService {
         KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
         khachHang.setTrangThaiDuyet(TrangThaiDuyet.DA_DUYET);
         khachHang.setLyDoTuChoi(null);
-        log.info("Admin duyệt đăng tin bán cho khách hàng {}", khachHang.getId());
+        log.info("hanhDong=DUYET_DANG_TIN_BAN doiTuong=KHACH_HANG id={} maKh={} ketQua=THANH_CONG",
+                khachHang.getId(), khachHang.getMaKh());
         return toDuyetResponse(khachHang);
     }
 
@@ -58,7 +59,8 @@ public class KhachHangDuyetService {
         KhachHang khachHang = findKhachHangChoDuyetForUpdate(id);
         khachHang.setTrangThaiDuyet(TrangThaiDuyet.TU_CHOI);
         khachHang.setLyDoTuChoi(lyDo.trim());
-        log.info("Admin từ chối đăng tin bán của khách hàng {}", khachHang.getId());
+        log.info("hanhDong=TU_CHOI_DANG_TIN_BAN doiTuong=KHACH_HANG id={} maKh={} ketQua=THANH_CONG",
+                khachHang.getId(), khachHang.getMaKh());
         return toDuyetResponse(khachHang);
     }
 

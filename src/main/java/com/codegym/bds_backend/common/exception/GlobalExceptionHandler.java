@@ -2,6 +2,7 @@ package com.codegym.bds_backend.common.exception;
 
 import com.codegym.bds_backend.common.response.ApiResponse;
 import com.codegym.bds_backend.common.response.FieldErrorItem;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
+        if (e.getStatus().is5xxServerError()) {
+            log.error("Lỗi hệ thống khi xử lý nghiệp vụ: {}", e.getMessage(), e);
+        }
         return build(e.getStatus(), e.getMessage(), e.getErrors());
     }
 
@@ -64,17 +68,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleIntegrity(DataIntegrityViolationException e) {
-        log.warn("Vi phạm ràng buộc dữ liệu: {}", e.getMostSpecificCause().getMessage());
+        log.debug("Vi phạm ràng buộc dữ liệu: {}", e.getMostSpecificCause().getClass().getSimpleName());
         return build(HttpStatus.CONFLICT, "Dữ liệu đã tồn tại hoặc vi phạm ràng buộc", null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDenied(AccessDeniedException e) {
+    public ResponseEntity<ApiResponse<Void>> handleDenied(AccessDeniedException e, HttpServletRequest request) {
+        log.warn("Từ chối truy cập 403: {} {}", request.getMethod(), request.getRequestURI());
         return build(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện chức năng này", null);
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException e) {
+    public ResponseEntity<ApiResponse<Void>> handleAuthentication(
+            AuthenticationException e, HttpServletRequest request) {
+        log.warn("Chưa xác thực 401: {} {}", request.getMethod(), request.getRequestURI());
         return build(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập", null);
     }
 

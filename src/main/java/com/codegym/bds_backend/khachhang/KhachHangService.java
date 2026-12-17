@@ -197,8 +197,8 @@ public class KhachHangService {
         int soNhuCauDaXoa = nhuCauRepository.softDeleteByKhachHangId(id, deletedAt);
         int soBdsDaXoa = batDongSanRepository.softDeleteByKhachHangIdAndTinhTrang(
                 id, TinhTrangBds.CO_SAN, deletedAt);
-        log.info("Xóa mềm khách hàng thành công, id: {}, nhu cầu đã xóa: {}, BĐS có sẵn đã xóa: {}",
-                id, soNhuCauDaXoa, soBdsDaXoa);
+        log.info("hanhDong=XOA doiTuong=KHACH_HANG id={} maKh={} soNhuCauDaXoa={} soBdsCoSanDaXoa={} "
+                + "ketQua=THANH_CONG", id, kh.getMaKh(), soNhuCauDaXoa, soBdsDaXoa);
     }
 
     private static void validateLoaiKhachHang(boolean laKhMua, boolean laKhBan) {
