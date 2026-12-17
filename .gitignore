@@ -42,3 +42,9 @@ docs/
 application-local.yml
 .env
 deploy/.env
+
+# Dữ liệu sinh ra khi chạy deploy
+deploy/backups/
+deploy/logs/
+deploy/backup/rclone/*
+!deploy/backup/rclone/.gitkeep

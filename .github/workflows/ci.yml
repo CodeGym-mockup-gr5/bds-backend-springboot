@@ -17,6 +17,8 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TZ: Asia/Ho_Chi_Minh
     services:
       mysql:
         image: mysql:8.0
