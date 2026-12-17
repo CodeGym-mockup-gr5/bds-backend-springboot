@@ -94,8 +94,8 @@ public class BatDongSanQuanLyService {
         if (soDongDaXoa == 0) {
             throw new NotFoundException(MSG_KHONG_TIM_THAY);
         }
-        log.info("Tài khoản Admin id={} xóa mềm bất động sản id={} (mã={})",
-                taiKhoanId, id, resolveMaBds(bds));
+        log.info("hanhDong=XOA doiTuong=BAT_DONG_SAN id={} maBds={} taiKhoanAdminId={} ketQua=THANH_CONG",
+                id, resolveMaBds(bds), taiKhoanId);
     }
 
     @Transactional

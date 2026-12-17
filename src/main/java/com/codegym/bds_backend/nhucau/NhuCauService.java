@@ -57,7 +57,8 @@ public class NhuCauService {
         NhuCau nhuCau = findNhuCauChoDuyet(id);
         nhuCau.setTrangThai(TrangThaiNhuCau.DA_DUYET);
         nhuCau.setLyDoTuChoi(null);
-        log.info("Tài khoản id={} duyệt nhu cầu {}", nguoiXuLyId, nhuCau.getMaNc());
+        log.info("hanhDong=DUYET doiTuong=NHU_CAU id={} maNc={} nguoiXuLyId={} ketQua=THANH_CONG",
+                nhuCau.getId(), nhuCau.getMaNc(), nguoiXuLyId);
         return NhuCauResponse.fromEntity(nhuCau);
     }
 
@@ -70,7 +71,8 @@ public class NhuCauService {
         }
         nhuCau.setTrangThai(TrangThaiNhuCau.TU_CHOI);
         nhuCau.setLyDoTuChoi(lyDo.trim());
-        log.info("Tài khoản id={} từ chối nhu cầu {}", nguoiXuLyId, nhuCau.getMaNc());
+        log.info("hanhDong=TU_CHOI doiTuong=NHU_CAU id={} maNc={} nguoiXuLyId={} ketQua=THANH_CONG",
+                nhuCau.getId(), nhuCau.getMaNc(), nguoiXuLyId);
         return NhuCauResponse.fromEntity(nhuCau);
     }
 

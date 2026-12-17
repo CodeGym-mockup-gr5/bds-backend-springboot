@@ -125,11 +125,12 @@ public class GiaoDichService {
         saved.setMaGd(MaHienThi.format(MaHienThi.GIAO_DICH, saved.getId()));
 
         if (saved.getTinhTrang() == TinhTrangGiaoDich.THANH_CONG) {
-            banBatDongSan(batDongSan, saved.getId());
+            banBatDongSan(batDongSan, saved);
         }
         giaoDichRepository.flush();
-        log.info("Nhân viên {} tạo giao dịch {} cho BĐS {}", nguoiDung.nhanVienId(), saved.getMaGd(),
-                batDongSan.getMaBds());
+        log.info("hanhDong=TAO doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} tinhTrang={} nhanVienId={} "
+                        + "ketQua=THANH_CONG", saved.getId(), saved.getMaGd(), batDongSan.getMaBds(),
+                saved.getSoTien(), saved.getTinhTrang(), nguoiDung.nhanVienId());
         return getGiaoDich(saved.getId());
     }
 
@@ -172,10 +173,12 @@ public class GiaoDichService {
             batDongSanCu.setTinhTrang(TinhTrangBds.CO_SAN);
         }
         if (thanhCongMoi && !(daThanhCong && cungBatDongSan)) {
-            banBatDongSan(batDongSanMoi, giaoDich.getId());
+            banBatDongSan(batDongSanMoi, giaoDich);
         }
         giaoDichRepository.flush();
-        log.info("Nhân viên {} sửa giao dịch {}", nguoiDung.nhanVienId(), giaoDich.getMaGd());
+        log.info("hanhDong=SUA doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} tinhTrang={} nhanVienId={} "
+                        + "ketQua=THANH_CONG", giaoDich.getId(), giaoDich.getMaGd(), batDongSanMoi.getMaBds(),
+                giaoDich.getSoTien(), tinhTrangMoi, nguoiDung.nhanVienId());
         return getGiaoDich(id);
     }
 
@@ -217,10 +220,13 @@ public class GiaoDichService {
     }
 
     /** E4: the property becomes Đã bán and its other transactions in progress fail. */
-    private void banBatDongSan(BatDongSan batDongSan, Long giaoDichThanhCongId) {
+    private void banBatDongSan(BatDongSan batDongSan, GiaoDich giaoDichThanhCong) {
         batDongSan.setTinhTrang(TinhTrangBds.DA_BAN);
-        giaoDichRepository.markOtherInProgressAsFailed(
-                batDongSan.getId(), giaoDichThanhCongId, TinhTrangGiaoDich.DANG_XU_LY, TinhTrangGiaoDich.THAT_BAI);
+        int soGiaoDichThatBai = giaoDichRepository.markOtherInProgressAsFailed(batDongSan.getId(),
+                giaoDichThanhCong.getId(), TinhTrangGiaoDich.DANG_XU_LY, TinhTrangGiaoDich.THAT_BAI);
+        log.info("hanhDong=CHUYEN_THANH_CONG doiTuong=GIAO_DICH id={} maGd={} maBds={} soTien={} "
+                        + "soGiaoDichKhacThatBai={} ketQua=THANH_CONG", giaoDichThanhCong.getId(),
+                giaoDichThanhCong.getMaGd(), batDongSan.getMaBds(), giaoDichThanhCong.getSoTien(), soGiaoDichThatBai);
     }
 
     /**
@@ -261,6 +267,8 @@ public class GiaoDichService {
             throw new BusinessException(HttpStatus.FORBIDDEN, MSG_KHONG_CO_QUYEN_XOA);
         }
         giaoDichRepository.delete(giaoDich);
+        log.info("hanhDong=XOA doiTuong=GIAO_DICH id={} maGd={} nhanVienId={} ketQua=THANH_CONG",
+                giaoDich.getId(), giaoDich.getMaGd(), nguoiDung.nhanVienId());
     }
 
     /**

@@ -52,25 +52,31 @@ public class AuthService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public LoginResponse loginTaiKhoan(LoginRequest request) {
+        String tenDangNhap = request.tenDangNhap().trim();
         TaiKhoan taiKhoan = taiKhoanRepository
-                .findWithChuSoHuuByTenDangNhap(request.tenDangNhap().trim())
-                .orElseThrow(AuthService::invalidLogin);
+                .findWithChuSoHuuByTenDangNhap(tenDangNhap)
+                .orElseThrow(() -> loginThatBai(tenDangNhap, null, "KHONG_TON_TAI", invalidLogin()));
         if (!taiKhoan.chuSoHuuConHieuLuc()) {
-            throw invalidLogin();
+            throw loginThatBai(tenDangNhap, taiKhoan.getId(), "HET_HIEU_LUC", invalidLogin());
         }
         if (taiKhoan.isBiKhoa()) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_LOCKED);
+            throw loginThatBai(tenDangNhap, taiKhoan.getId(), "DANG_BI_KHOA",
+                    new BusinessException(HttpStatus.FORBIDDEN, MSG_LOCKED));
         }
         if (taiKhoan.getMatKhauHash() == null) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, MSG_CHUA_DAT_MAT_KHAU);
+            throw loginThatBai(tenDangNhap, taiKhoan.getId(), "CHUA_DAT_MAT_KHAU",
+                    new BusinessException(HttpStatus.FORBIDDEN, MSG_CHUA_DAT_MAT_KHAU));
         }
         if (!passwordEncoder.matches(request.matKhau(), taiKhoan.getMatKhauHash())) {
             if (recordFailedLogin(taiKhoan)) {
-                throw new BusinessException(HttpStatus.FORBIDDEN, MSG_LOCKED);
+                throw loginThatBai(tenDangNhap, taiKhoan.getId(), "SAI_MAT_KHAU_BI_KHOA",
+                        new BusinessException(HttpStatus.FORBIDDEN, MSG_LOCKED));
             }
-            throw invalidLogin();
+            throw loginThatBai(tenDangNhap, taiKhoan.getId(), "SAI_MAT_KHAU", invalidLogin());
         }
         taiKhoan.setSoLanDangNhapSai(0);
+        log.info("hanhDong=DANG_NHAP doiTuong=TAI_KHOAN id={} tenDangNhap={} ketQua=THANH_CONG",
+                taiKhoan.getId(), tenDangNhap);
         ThongTinTaiKhoan thongTin = toThongTin(taiKhoan);
         String token = jwtService.generateToken(
                 new JwtPrincipal(taiKhoan.getId(), taiKhoan.getTenDangNhap(), thongTin.vaiTro()));
@@ -130,12 +136,14 @@ public class AuthService {
         taiKhoanRepository.findWithChuSoHuuByTenDangNhap(request.tenDangNhap().trim()).ifPresent(taiKhoan -> {
             String email = taiKhoan.emailLienHe();
             if (!taiKhoan.chuSoHuuConHieuLuc() || email == null || email.isBlank()) {
-                log.warn("Không thể gửi email đặt lại mật khẩu cho tài khoản {}", taiKhoan.getId());
+                log.warn("hanhDong=QUEN_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THAT_BAI lyDo=KHONG_CO_EMAIL_HOP_LE",
+                        taiKhoan.getId());
                 return;
             }
             String token = tokenXacThucService.createToken(taiKhoan, LoaiToken.DAT_LAI_MAT_KHAU);
             mailService.sendDatLaiMatKhau(
                     email, taiKhoan.hoTenChuSoHuu(), token, props.security().resetPasswordTokenMinutes());
+            log.info("hanhDong=QUEN_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=DA_GUI_EMAIL", taiKhoan.getId());
         });
     }
 
@@ -152,6 +160,7 @@ public class AuthService {
         taiKhoan.setMatKhauHash(passwordEncoder.encode(request.matKhau()));
         taiKhoan.setSoLanDangNhapSai(0);
         taiKhoan.setBiKhoa(false);
+        log.info("hanhDong=DAT_LAI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THANH_CONG", taiKhoan.getId());
     }
 
     @Transactional
@@ -166,6 +175,8 @@ public class AuthService {
         }
         if (taiKhoan.getMatKhauHash() == null
                 || !passwordEncoder.matches(request.matKhauCu(), taiKhoan.getMatKhauHash())) {
+            log.warn("hanhDong=DOI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THAT_BAI lyDo=SAI_MAT_KHAU_CU",
+                    taiKhoan.getId());
             throw BusinessException.fieldConflict("matKhauCu", "Mật khẩu cũ không đúng");
         }
         if (passwordEncoder.matches(request.matKhauMoi(), taiKhoan.getMatKhauHash())) {
@@ -179,7 +190,7 @@ public class AuthService {
         taiKhoan.setSoLanDangNhapSai(0);
         taiKhoan.setBiKhoa(false);
         taiKhoanRepository.save(taiKhoan);
-        log.info("Đổi mật khẩu thành công cho tài khoản {}", taiKhoan.getTenDangNhap());
+        log.info("hanhDong=DOI_MAT_KHAU doiTuong=TAI_KHOAN id={} ketQua=THANH_CONG", taiKhoan.getId());
     }
 
     @Transactional(readOnly = true)
@@ -196,7 +207,8 @@ public class AuthService {
         taiKhoan.setSoLanDangNhapSai(soLan);
         if (soLan >= props.security().maxFailedLogins()) {
             taiKhoan.setBiKhoa(true);
-            log.warn("Khóa tài khoản {} sau {} lần đăng nhập sai", taiKhoan.getId(), soLan);
+            log.warn("hanhDong=KHOA_TAI_KHOAN doiTuong=TAI_KHOAN id={} ketQua=THANH_CONG soLanSai={}",
+                    taiKhoan.getId(), soLan);
             return true;
         }
         return false;
@@ -220,6 +232,13 @@ public class AuthService {
         }
         return new ThongTinTaiKhoan(taiKhoan.getId(), taiKhoan.getTenDangNhap(), taiKhoan.hoTenChuSoHuu(),
                 List.copyOf(vaiTro), laKhBan, trangThaiDuyet);
+    }
+
+    private static BusinessException loginThatBai(
+            String tenDangNhap, Long taiKhoanId, String lyDo, BusinessException loi) {
+        log.warn("hanhDong=DANG_NHAP doiTuong=TAI_KHOAN id={} tenDangNhap={} ketQua=THAT_BAI lyDo={}",
+                taiKhoanId, tenDangNhap, lyDo);
+        return loi;
     }
 
     private static BusinessException invalidLogin() {
